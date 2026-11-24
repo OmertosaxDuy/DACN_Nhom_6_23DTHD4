@@ -539,3 +539,113 @@ def was_artifact_applied_for_evidence(
 
     finally:
         conn.close()
+
+
+def _ensure_agent_runs_table(conn):
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS agent_runs (
+            run_id TEXT PRIMARY KEY,
+            session_id TEXT,
+            status TEXT NOT NULL
+                CHECK(status IN ('processing', 'completed', 'failed')),
+            detail TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            completed_at TEXT
+        )
+    """)
+
+
+def set_agent_run_status(
+    run_id: str,
+    status: str,
+    session_id: str = None,
+    detail: str = None,
+):
+    if status not in {"processing", "completed", "failed"}:
+        raise ValueError(f"Invalid agent status: {status}")
+
+    conn = get_connection()
+
+    try:
+        _ensure_agent_runs_table(conn)
+        now = datetime.now(timezone.utc).isoformat()
+
+        conn.execute("""
+            INSERT INTO agent_runs (
+                run_id, session_id, status, detail,
+                created_at, updated_at, completed_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(run_id) DO UPDATE SET
+                session_id = COALESCE(
+                    excluded.session_id, agent_runs.session_id
+                ),
+                status = excluded.status,
+                detail = excluded.detail,
+                updated_at = excluded.updated_at,
+                completed_at = excluded.completed_at
+        """, (
+            run_id,
+            session_id,
+            status,
+            detail,
+            now,
+            now,
+            now if status in {"completed", "failed"} else None,
+        ))
+
+        conn.commit()
+
+        row = conn.execute(
+            "SELECT * FROM agent_runs WHERE run_id = ?",
+            (run_id,),
+        ).fetchone()
+
+        return dict(row)
+
+    finally:
+        conn.close()
+
+
+def get_agent_run_status(run_id: str):
+    conn = get_connection()
+
+    try:
+        _ensure_agent_runs_table(conn)
+
+        row = conn.execute(
+            "SELECT * FROM agent_runs WHERE run_id = ?",
+            (run_id,),
+        ).fetchone()
+
+        if row:
+            return dict(row)
+
+        marker = f"echo {run_id}_CHAIN_COMPLETE"
+
+        row = conn.execute(
+            """
+            SELECT session_id
+            FROM commands
+            WHERE command = ?
+            LIMIT 1
+            """,
+            (marker,),
+        ).fetchone()
+
+        if row:
+            return {
+                "run_id": run_id,
+                "session_id": row["session_id"],
+                "status": "pending",
+                "detail": None,
+                "created_at": None,
+                "updated_at": None,
+                "completed_at": None,
+            }
+
+        return None
+
+    finally:
+        conn.close()

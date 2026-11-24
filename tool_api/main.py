@@ -29,6 +29,8 @@ from database import (
     increase_monitoring,
     get_monitoring_state,
     was_artifact_applied_for_evidence,
+    get_agent_run_status,
+    set_agent_run_status,
 )
 
 from fastapi import (
@@ -120,6 +122,24 @@ class IncreaseMonitoringRequest(BaseModel):
         max_length=1000
     )
 
+class AgentRunStatusRequest(BaseModel):
+    session_id: str | None = Field(
+        default=None,
+        min_length=4,
+        max_length=100,
+    )
+
+    status: str = Field(
+        min_length=1,
+        max_length=20,
+    )
+
+    detail: str | None = Field(
+        default=None,
+        max_length=2000,
+    )
+
+
 HONEYFS_ROOT = Path("/deception/honeyfs/root")
 
 ARTIFACTS = {
@@ -133,6 +153,41 @@ def health():
     return {
         "status": "ok"
     }
+
+
+@app.post(
+    "/agent-runs/{run_id}",
+    dependencies=[Depends(verify_api_key)],
+)
+def update_agent_run(
+    run_id: str,
+    request: AgentRunStatusRequest,
+):
+    try:
+        return set_agent_run_status(
+            run_id=run_id,
+            status=request.status,
+            session_id=request.session_id,
+            detail=request.detail,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+
+@app.get(
+    "/agent-runs/{run_id}",
+    dependencies=[Depends(verify_api_key)],
+)
+def read_agent_run(run_id: str):
+    result = get_agent_run_status(run_id)
+
+    if result is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Agent run not found",
+        )
+
+    return result
 
 
 @app.get(

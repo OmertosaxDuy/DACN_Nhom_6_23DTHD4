@@ -16,12 +16,24 @@ from agent.observation_agent import ObservationAgent
 from agent.analysis_agent import AnalysisAgent
 from agent.decision_agent import DecisionAgent
 from agent.action_agent import ActionAgent
+from pathlib import Path
+from dotenv import dotenv_values
 # =========================
 # Configuration
 # =========================
 console = Console()
 TOOL_API_BASE_URL = "http://localhost:8000"
-API_KEY = os.environ["TOOL_API_KEY"]
+API_KEY = (
+    os.environ.get("TOOL_API_KEY")
+    or dotenv_values(
+        Path(__file__).resolve().parent.parent / ".env"
+    ).get("TOOL_API_KEY")
+)
+
+if not API_KEY:
+    raise RuntimeError(
+        "TOOL_API_KEY is missing or empty in environment and .env"
+    )
 
 MODEL_NAME = "qwen3:1.7b"
 
@@ -43,7 +55,7 @@ NORMAL_RECENT_EVENTS = 5
 NORMAL_DECOY_EVENTS = 5
 
 ENHANCED_RECENT_SESSIONS = 10
-ENHANCED_RECENT_COMMANDS = 20
+ENHANCED_RECENT_COMMANDS = 50
 ENHANCED_RECENT_EVENTS = 20
 ENHANCED_DECOY_EVENTS = 20
 
@@ -628,11 +640,9 @@ def build_observation(
     ] = evidence_fingerprint
 
     observation[
-        "adaptation_state"
+    	"adaptation_state"
     ] = get_adaptation_state(
-        sessions[
-           "latest_root_session_id"
-        ],
+    	selected_session_id,
         evidence_fingerprint,
     )
 
@@ -925,24 +935,118 @@ def build_safe_reason(
 
     return "; ".join(reasons[:3])
 
-def build_evidence_fingerprint(
-    observation: dict,
-) -> str:
-    facts = observation.get(
-        "derived_facts",
-        {}
-    )
+def build_adaptation_evidence(analysis: dict) -> dict:
+    commands = []
+    for item in analysis["command_analysis"]:
+        behaviors = sorted(
+            set(item["behaviors"]) - {"benign_or_unknown"}
+        )
+        if not behaviors and item["suspicious"] is False:
+            continue
+        commands.append({
+            "command": item["command"],
+            "behaviors": behaviors,
+            "suspicious": item["suspicious"],
+        })
+    return {
+        "schema": "adaptation-evidence-v2",
+        "commands": commands,
+    }
 
+
+def prepare_artifact_adaptation(
+    observation: dict,
+    analysis: dict,
+    session_id: str | None,
+) -> None:
+    mapping = {
+        "cloud_keys": "cloud_discovery",
+        "backup_credentials": "credential_discovery",
+        "db_config": "database_discovery",
+    }
+    candidates = []
+    items = analysis["command_analysis"]
+
+    for artifact, behavior in mapping.items():
+        relevant = [
+            (index, item)
+            for index, item in enumerate(items)
+            if behavior in item["behaviors"]
+        ]
+        if not relevant:
+            continue
+
+        targeted_items = [
+            {**item, "behaviors": [behavior]}
+            for index, item in relevant
+        ]
+        evidence = build_adaptation_evidence({
+            "command_analysis": targeted_items,
+        })
+        fingerprint = build_evidence_fingerprint({
+            "adaptation_evidence_v2": evidence,
+        })
+        state = get_adaptation_state(session_id, fingerprint)
+        candidates.append({
+            "artifact": artifact,
+            "behavior": behavior,
+            "last_index": relevant[-1][0],
+            "evidence": evidence,
+            "fingerprint": fingerprint,
+            "state": state,
+        })
+
+    pending = [
+        item for item in candidates
+        if not item["state"]["same_evidence_already_adapted"]
+    ]
+    observation["artifact_adaptation_states"] = {
+        item["artifact"]: {
+            "fingerprint": item["fingerprint"],
+            **item["state"],
+        }
+        for item in candidates
+    }
+    observation["pending_adaptation_behavior"] = None
+
+    if candidates:
+        selected = max(
+            pending or candidates,
+            key=lambda item: item["last_index"],
+        )
+        observation["adaptation_evidence_v2"] = selected["evidence"]
+        observation["evidence_fingerprint"] = selected["fingerprint"]
+        observation["adaptation_state"] = selected["state"]
+        if pending:
+            observation["pending_adaptation_behavior"] = selected["behavior"]
+    else:
+        observation["adaptation_evidence_v2"] = build_adaptation_evidence(
+            analysis
+        )
+        observation["evidence_fingerprint"] = build_evidence_fingerprint(
+            observation
+        )
+        observation["adaptation_state"] = get_adaptation_state(
+            session_id, observation["evidence_fingerprint"]
+        )
+
+
+def build_evidence_fingerprint(observation: dict) -> str:
+    # Before analysis, preserve the legacy observation-builder behavior.
+    # Agent decisions and execution use the prepared v2 evidence below.
+    evidence = observation.get("adaptation_evidence_v2")
+    if evidence is None:
+        evidence = observation.get("derived_facts", {})
     normalized = json.dumps(
-        facts,
+        evidence,
         sort_keys=True,
         ensure_ascii=False,
         separators=(",", ":"),
     )
-
     return hashlib.sha256(
         normalized.encode("utf-8")
     ).hexdigest()[:16]
+
 
 
 def validate_decision(
@@ -1149,6 +1253,31 @@ def execute_decision(
             payload,
         )
 
+        if not isinstance(result, dict):
+            return {
+                "status": "error",
+                "action": action,
+                "artifact_name": artifact_name,
+                "detail": "Unexpected API response format",
+            }
+
+        if result.get("status") == "already_applied":
+            return {
+                "status": "already_applied",
+                "action": action,
+                "artifact_name": artifact_name,
+                "result": result,
+            }
+
+        if result.get("status") != "success":
+            return {
+                "status": "error",
+                "action": action,
+                "artifact_name": artifact_name,
+                "detail": "API did not confirm artifact update",
+                "result": result,
+            }
+
         return {
             "status": "executed",
             "action": action,
@@ -1199,6 +1328,8 @@ def run_agent_cycle(
          execute_decision
     )
 
+    observe_started = time.perf_counter()
+    print(f"[TIMING] session={preferred_session_id} stage=observe start", flush=True)
 
     try:
         observation = observer.observe(
@@ -1211,8 +1342,22 @@ def run_agent_cycle(
         )
         return
     
-    analysis = analyzer.analyze(
-        observation
+    print(
+        f"[TIMING] session={preferred_session_id} stage=observe "
+        f"elapsed={time.perf_counter() - observe_started:.2f}s",
+        flush=True,
+    )
+
+    observation_elapsed = time.perf_counter() - observe_started
+    print("[DACN] Đã thu log phiên. Đang phân tích...", flush=True)
+    analyze_started = time.perf_counter()
+    print(f"[TIMING] session={preferred_session_id} stage=analyze start", flush=True)
+    analysis = analyzer.analyze(observation)
+    analysis_elapsed = time.perf_counter() - analyze_started
+    print(
+        f"[TIMING] session={preferred_session_id} stage=analyze "
+        f"elapsed={time.perf_counter() - analyze_started:.2f}s",
+        flush=True,
     )
 
     print("[DEBUG ANALYSIS]")
@@ -1239,16 +1384,54 @@ def run_agent_cycle(
     }
 )
 
+
+    # ===== COMMAND ANALYSIS DEBUG START =====
+  
+    command_analysis = analysis.get(
+        "command_analysis",
+        [],
+    )
+
+    print("\n[DEBUG COMMAND ANALYSIS]")
+
+    for index, item in enumerate(command_analysis, start=1):
+        print(
+            f"{index}. Command: {item.get('command')}"
+        )
+        print(
+            f"   Behaviors: {item.get('behaviors', [])}"
+        )
+        print(
+            f"   Suspicious: {item.get('suspicious')}"
+        )
+        print(
+            f"   Confidence: {item.get('confidence')}"
+        )
+        print(
+            f"   Reason: {item.get('reason')}"
+        )
+        print("-" * 60)
+
+    print(
+        f"[DEBUG] Total analyzed commands: {len(command_analysis)}"
+    )
+
+    # ===== COMMAND ANALYSIS DEBUG END =====
+    
+    prepare_artifact_adaptation(
+        observation,
+        analysis,
+        preferred_session_id
+        or observation.get("sessions", {}).get("latest_root_session_id"),
+    )
+
     routing_preview = decider.decide(
-         analysis=analysis,
-         observation=observation,
+        analysis=analysis,
+        observation=observation,
     )
 
-    observation_elapsed = (
-        time.perf_counter() - observation_started
-    )
 
-# ===== OBSERVATION SUMMARY START =====
+    # ===== OBSERVATION SUMMARY START =====
 
     facts = observation.get(
         "derived_facts",
@@ -1519,6 +1702,7 @@ def run_agent_cycle(
         )
 
     else:
+        action_result = None
         print(
             "\nEXECUTE_ACTIONS=False "
             "→ recommendation only; no deception change executed."
@@ -1536,15 +1720,21 @@ def run_agent_cycle(
         "Observation",
         f"{observation_elapsed:.2f}s",
     )
-
+    
+    perf_table.add_row(
+        "Analysis",
+        f"{analysis_elapsed:.2f}s",
+    )
 
     console.print(perf_table)
 
-    return {
+    from dashboard.telemetry import record_cycle
+    return record_cycle({
        "decision": decision,
        "analysis": analysis,
        "observation": observation,
-    }
+       "action_result": action_result,
+    }, src_ip=src_ip, observation_seconds=locals().get('observation_elapsed'), analysis_seconds=locals().get('analysis_elapsed'))
 
 # =========================
 # Entry point

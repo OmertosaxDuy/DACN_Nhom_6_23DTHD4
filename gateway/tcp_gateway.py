@@ -17,7 +17,7 @@ BACKENDS = {
     ),
     "route_to_honeypot": (
         "127.0.0.1",
-        2222,
+        2226,
     ),
 }
 
@@ -111,6 +111,23 @@ def handle_client(client_socket, client_address):
             ),
             timeout=10,
         )
+
+        if route in {"allow_normal", "route_to_decoy", "route_to_honeypot"}:
+            destination = client_socket.getsockname()
+            proxy_header = (
+                f"PROXY TCP4 {client_address[0]} {destination[0]} "
+                f"{client_address[1]} {destination[1]}\r\n"
+            ).encode("ascii")
+            upstream.sendall(proxy_header)
+            print(
+                f"[PROXY] original_client={client_address[0]}:"
+                f"{client_address[1]} backend={backend_host}:{backend_port}",
+                flush=True,
+            )
+
+        # Clear connect timeout before bidirectional forwarding.
+        upstream.settimeout(None)
+        client_socket.settimeout(None)
 
         client_to_upstream = threading.Thread(
             target=pipe,

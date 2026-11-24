@@ -30,9 +30,16 @@ class DecisionAgent:
              )    
         )  
          
+        selection_behaviors = detected_behaviors
+        if "pending_adaptation_behavior" in observation:
+            pending_behavior = observation["pending_adaptation_behavior"]
+            selection_behaviors = (
+                {pending_behavior} if pending_behavior else set()
+            )
+
         # Nếu chỉ cần routing
         if base_decision is None:
-             if "cloud_discovery" in detected_behaviors:
+             if "cloud_discovery" in selection_behaviors:
                 decision = {
                     "risk_level": routing.risk_level,
                     "behavior": "cloud_discovery",
@@ -49,7 +56,7 @@ class DecisionAgent:
                   ),
                 }
      
-             elif "credential_discovery" in detected_behaviors:
+             elif "credential_discovery" in selection_behaviors:
                decision = {
                  "risk_level": routing.risk_level,
                  "behavior": "credential_discovery",
@@ -66,7 +73,7 @@ class DecisionAgent:
                  ),
                }
 
-             elif "database_discovery" in detected_behaviors:
+             elif "database_discovery" in selection_behaviors:
                decision = {
                  "risk_level": routing.risk_level,
                  "behavior": "database_discovery",
@@ -100,12 +107,10 @@ class DecisionAgent:
              decision["route"] = routing.route
              decision["routing_risk_level"] = routing.risk_level
 
-             return decision
-
         # Copy để không sửa object gốc
-        decision = dict(
-            base_decision
-        )
+        # Nếu có quyết định đầu vào, copy trước khi áp dụng policy.
+        if base_decision is not None:
+            decision = dict(base_decision)
 
         monitoring = observation.get(
             "monitoring",

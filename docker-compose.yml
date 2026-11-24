@@ -4,11 +4,15 @@ services:
     container_name: dacn-cowrie
     ports:
       - "2222:2222"
+      - "127.0.0.1:2226:2226"
     volumes:
       - ./cowrie/honeyfs:/cowrie/cowrie-git/honeyfs
       - ./cowrie/fs/fs.pickle:/cowrie/cowrie-git/var/lib/cowrie/fs.pickle
       - cowrie_var:/cowrie/cowrie-git/var
       - ./cowrie/etc:/cowrie/cowrie-git/etc
+      - ./cowrie/lab_http_overrides/wget.py:/cowrie/cowrie-git/src/cowrie/commands/wget.py:ro
+      - ./cowrie/lab_http_overrides/download.py:/cowrie/cowrie-git/src/cowrie/core/download.py:ro
+      - ./cowrie/lab_http_overrides/_dacn_lab_http.py:/cowrie/cowrie-git/src/cowrie/core/_dacn_lab_http.py:ro
 
     restart: unless-stopped
 
