@@ -9,17 +9,10 @@ from database.repository import (
     start_session,
     update_session_login,
     close_session,
-    save_decoy_event,
-)
-
-from parser.decoy_parser import (
-    load_decoy_events,
-    normalize_decoy_event,
 )
 
 LOG_FILE = "/cowrie-data/log/cowrie/cowrie.json"
 
-DECOY_LOG_FILE = "/decoy-data/decoy.jsonl"
 
 def ingest_once():
     raw_events = load_events(LOG_FILE)
@@ -50,14 +43,6 @@ def ingest_once():
         elif event_type == "session_end":
             close_session(event)
 
-def ingest_decoy_once():
-    raw_events = load_decoy_events(DECOY_LOG_FILE)
-
-    for raw_event in raw_events:
-        event = normalize_decoy_event(raw_event)
-        save_decoy_event(event)
-
-
 def main():
     init_db()
 
@@ -66,7 +51,6 @@ def main():
     while True:
         try:
             ingest_once()
-            ingest_decoy_once()
         except Exception as e:
             print("Ingestion error:", e, flush=True)
 

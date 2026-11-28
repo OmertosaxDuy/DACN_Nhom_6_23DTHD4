@@ -77,13 +77,31 @@ def local_cycles(session_id=None, src_ip=None, limit=100):
     return sorted(rows, key=lambda item: item.get("timestamp", ""))[-limit:]
 
 
-def routing(src_ip):
+def latest_gateway_route(src_ip):
     try:
-        states = json.loads((ROOT / "gateway/routing_state.json").read_text())
-        state = states.get(src_ip)
-        return state if isinstance(state, dict) else {}
-    except (OSError, ValueError):
+        result = subprocess.run(
+            ["journalctl", "-b", "-u", "cyber-gateway.service", "-n", "400",
+             "-o", "cat", "--no-pager"],
+            capture_output=True, text=True, timeout=2, check=True,
+        )
+    except (OSError, subprocess.SubprocessError):
         return {}
+
+    prefix = "[ROUTE_EVENT] "
+    for line in reversed(result.stdout.splitlines()):
+        if not line.startswith(prefix):
+            continue
+        try:
+            event = json.loads(line[len(prefix):])
+        except ValueError:
+            continue
+        if (
+            isinstance(event, dict)
+            and event.get("src_ip") == src_ip
+            and event.get("route") in {"allow_normal", "route_to_honeypot"}
+        ):
+            return event
+    return {}
 
 
 def service_status(unit):

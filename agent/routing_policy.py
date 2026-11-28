@@ -71,7 +71,7 @@ def decide_route(
         return RoutingDecision(
             risk_score=score,
             risk_level="medium",
-            route="route_to_decoy",
+            route="route_to_honeypot",
             reason=(
                 "Suspicious behavior detected"
             ),

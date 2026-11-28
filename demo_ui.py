@@ -4,7 +4,7 @@ from html import escape
 import json
 
 import streamlit as st
-from dashboard.data import (API, segment, valid_ip, local_cycles, routing,
+from dashboard.data import (API, segment, valid_ip, local_cycles, latest_gateway_route,
                             service_status, display_time, history_rows)
 
 st.set_page_config(page_title="Giám sát honeypot · Deception Operations", page_icon="◈", layout="wide")
@@ -106,6 +106,20 @@ def render_dashboard():
                 (statistics.get("total_sessions", "—"), statistics.get("total_commands", "—"), statistics.get("failed_logins", "—"), len(sessions))):
             column.metric(label, value)
 
+    route_event = latest_gateway_route(src_ip)
+    st.markdown("### Tuyến Gateway của kết nối gần nhất")
+    if route_event:
+        route_label = {"allow_normal": "Normal", "route_to_honeypot": "Honeypot"}
+        backend_status = {"connected": "Đã kết nối TCP", "backend_error": "Lỗi kết nối backend"}
+        st.write(route_label[route_event["route"]])
+        st.caption(
+            f"{src_ip} · {route_event.get('backend', '—')} · "
+            f"{display_time(route_event.get('timestamp'))} · "
+            f"{backend_status.get(route_event.get('status'), '—')}"
+        )
+    else:
+        st.caption("Chưa có log Gateway cho IP này trong các dòng nhật ký gần nhất.")
+
     if not sessions:
         st.info("Chưa có phiên cho IP này. Kiểm tra IP quan sát được qua gateway.")
         return
@@ -114,18 +128,11 @@ def render_dashboard():
         st.warning("API chưa trả session_id hợp lệ.")
         return
     st.markdown("### Điều tra phiên")
-    left, right = st.columns([3, 2])
-    with left:
-        if follow_latest:
-            st.session_state["selected_session"] = session_ids[0]
-        sid = st.selectbox(
-            "Session", session_ids[:200],
-            key="selected_session", disabled=follow_latest
-        )
-    with right:
-        state = routing(src_ip)
-        st.caption("ROUTING HIỆN TẠI CỦA IP · không phải lịch sử phiên")
-        st.markdown(f"**{state.get('route', 'Chưa có dữ liệu')}** · Risk {state.get('risk_score', '—')}")
+    if follow_latest:
+        st.session_state["selected_session"] = session_ids[0]
+    sid = st.selectbox(
+        "Session", session_ids[:200], key="selected_session", disabled=follow_latest
+    )
 
     try:
         commands = api.get(f"/sessions/{segment(sid)}/commands").get("commands", [])

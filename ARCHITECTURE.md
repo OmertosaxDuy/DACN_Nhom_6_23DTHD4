@@ -334,7 +334,6 @@ Attacker interaction continues
 Các capability tương lai có thể bao gồm:
 
 ```text
-route_to_decoy
 select_deception_profile
 redirect_service
 modify_decoy_exposure
@@ -350,9 +349,6 @@ Deception Environment gồm:
 
 ```text
 Cowrie SSH      : 2222
-HTTP Decoy      : 8080
-Database Decoy  : 3307
-Redis Decoy     : 6380
 ```
 
 Đây là nơi attacker trực tiếp tương tác.
@@ -615,9 +611,6 @@ Observe → Analyze → Decide → Act → Adapt → Observe Again
 │ Honeypot / Decoy Environment│
 │                              │
 │ Cowrie SSH                   │
-│ HTTP Decoy                   │
-│ Database Decoy               │
-│ Redis Decoy                  │
 └──────────────┬───────────────┘
                │
             Telemetry

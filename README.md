@@ -124,15 +124,14 @@ Trong đó:
 - `increase_monitoring`: chuyển monitoring từ normal sang enhanced.
 - `update_artifact`: cập nhật deception artifact được whitelist.
 
-Target inline gateway có thể mở rộng thêm các action như:
+Gateway SSH lắng nghe trên cổng `2223` và có hai tuyến:
 
-```text
-route_to_decoy
-select_deception_profile
-redirect_service
-```
+| IP nguồn | Backend |
+| --- | --- |
+| Có trong `DACN_PREAUTH_TRUSTED_IPS` | Normal `127.0.0.1:2224` |
+| Ngoài danh sách tin cậy | Cowrie Honeypot `127.0.0.1:2226` |
 
-Các action này thuộc hướng phát triển tiếp theo và chưa được xem là hoàn thành trong prototype hiện tại.
+Thiết lập danh sách IP trong môi trường của `cyber-gateway.service`. Danh sách trống đưa mọi kết nối vào Cowrie. Agent tiếp tục phân tích telemetry và chọn hành động thích ứng trong Cowrie. Dashboard hiển thị backend thực tế từ log Gateway.
 
 ---
 
@@ -174,9 +173,6 @@ Các service hiện tại:
 
 ```text
 Cowrie SSH      : 2222
-HTTP Decoy      : 8080
-Database Decoy  : 3307
-Redis Decoy     : 6380
 ```
 
 Các interaction được ghi nhận thành telemetry và đưa vào feedback loop.
@@ -304,7 +300,6 @@ cyper_deception_agent/
 ├── agent_integration/
 ├── cowrie/
 ├── data_pipeline/
-├── decoy_services/
 ├── tool_api/
 ├── docker-compose.yml
 ├── TOOL_API.md

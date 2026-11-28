@@ -1,7 +1,9 @@
+import json
+import os
 import socket
 import threading
-from gateway.routing_state import get_routing_state
-TEST_ROUTE = None
+from datetime import datetime, timezone
+from ipaddress import ip_address
 
 GATEWAY_HOST = "0.0.0.0"
 GATEWAY_PORT = 2223
@@ -11,15 +13,32 @@ BACKENDS = {
         "127.0.0.1",
         2224,
     ),
-    "route_to_decoy": (
-        "127.0.0.1",
-        2225,
-    ),
     "route_to_honeypot": (
         "127.0.0.1",
         2226,
     ),
 }
+
+
+def trusted_ssh_ips(value):
+    return frozenset(str(ip_address(ip.strip())) for ip in value.split(",") if ip.strip())
+
+
+TRUSTED_SSH_IPS = trusted_ssh_ips(os.getenv("DACN_PREAUTH_TRUSTED_IPS", ""))
+
+
+def log_route_event(source_ip, route, reason, backend, status):
+    event = {
+        "src_ip": source_ip,
+        "route": route,
+        "reason": reason,
+        "backend": f"{backend[0]}:{backend[1]}",
+        "status": status,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "source_trust": "trusted" if route == "allow_normal" else "unrecognized",
+    }
+    print(f"[ROUTE_EVENT] {json.dumps(event, separators=(',', ':'))}", flush=True)
+
 
 def pipe(source, destination):
     try:
@@ -48,60 +67,15 @@ def handle_client(client_socket, client_address):
 
     source_ip = client_address[0]
 
-    # Gateway chỉ đọc routing state đã được Agent tạo trước đó
-    state = get_routing_state(
-        source_ip
-    )
-
-    route = state.get(
-        "route",
-        "allow_normal",
-    )
-
-    risk_score = state.get(
-        "risk_score",
-        0,
-    )
-
-    risk_level = state.get(
-        "risk_level",
-        "low",
-    )
-
-    last_session_id = state.get(
-        "last_session_id"
-    )
-
-    # Fallback an toàn nếu state chứa route không hợp lệ
-    if route not in BACKENDS:
-        print(
-            f"[STATE WARNING] Unknown route={route}; "
-            "fallback to allow_normal"
-        )
-
-        route = "allow_normal"
-        risk_score = 0
-        risk_level = "low"
-
-    backend_host, backend_port = BACKENDS[
-        route
-    ]
-
-    print(
-        f"[STATE] src_ip={source_ip} "
-        f"session={last_session_id} "
-        f"score={risk_score} "
-        f"level={risk_level} "
-        f"route={route}"
-    )
-
-    print(
-        f"[GATEWAY] Forwarding "
-        f"route={route} to "
-        f"{backend_host}:{backend_port}"
-    )
+    if source_ip in TRUSTED_SSH_IPS:
+        route, reason = "allow_normal", "source_ip_trusted"
+    else:
+        route, reason = "route_to_honeypot", "source_ip_not_trusted"
+    backend = BACKENDS[route]
+    backend_host, backend_port = backend
 
     upstream = None
+    connected = False
 
     try:
         upstream = socket.create_connection(
@@ -112,7 +86,7 @@ def handle_client(client_socket, client_address):
             timeout=10,
         )
 
-        if route in {"allow_normal", "route_to_decoy", "route_to_honeypot"}:
+        if route == "route_to_honeypot":
             destination = client_socket.getsockname()
             proxy_header = (
                 f"PROXY TCP4 {client_address[0]} {destination[0]} "
@@ -124,6 +98,9 @@ def handle_client(client_socket, client_address):
                 f"{client_address[1]} backend={backend_host}:{backend_port}",
                 flush=True,
             )
+
+        log_route_event(source_ip, route, reason, backend, "connected")
+        connected = True
 
         # Clear connect timeout before bidirectional forwarding.
         upstream.settimeout(None)
@@ -154,6 +131,8 @@ def handle_client(client_socket, client_address):
         upstream_to_client.join()
 
     except Exception as exc:
+        if not connected:
+            log_route_event(source_ip, route, reason, backend, "backend_error")
         print(
             f"[GATEWAY ERROR] {exc}"
         )

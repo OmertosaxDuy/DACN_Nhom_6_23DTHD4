@@ -95,9 +95,6 @@ IP: 192.168.255.1
 
 ```text
 Cowrie SSH      : 2222
-HTTP Decoy      : 8080
-Database Decoy  : 3307
-Redis Decoy     : 6380
 Tool API        : 8000
 ```
 
