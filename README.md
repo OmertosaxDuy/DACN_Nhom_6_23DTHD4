@@ -390,6 +390,29 @@ new database-related evidence
 
 ---
 
+## Ảnh demo B1–B10
+
+![Menu bộ demo của nhóm, từ B1 Recon đến B10 Verification](docs/demo/00-menu-b1-b10.png)
+
+| Phần demo | Ảnh kết quả trên README |
+| --- | --- |
+| B1–B3 · Khởi tạo và đăng nhập | `03a-ssh-trusted.png` và `03b-ssh-untrusted.png` đối chiếu hai phiên SSH lab. B2 được ghi là mô phỏng ngoại tuyến. |
+| B4–B7 · Ghi nhận hành vi | `07-discovery.png` đối chiếu lệnh, phiên Cowrie và phân loại của Agent. |
+| B8–B9 · Chuyển tuyến | `08-route-decoy.png` và `09b-route-cowrie.png` cho thấy hai kết nối từ cùng IP trước và sau khi ghim. |
+| B10 · Kiểm chứng tệp mồi | `10a-artifact-before-after.png` cho thấy nội dung trước/sau và timeline. `10b-cowrie-readback.png` xác nhận nội dung đọc được trong phiên Cowrie. |
+
+<!-- ![B3 · IP tin cậy vào Normal](docs/demo/03a-ssh-trusted.png) -->
+<!-- ![B3 · Phiên đăng nhập từ IP lạ](docs/demo/03b-ssh-untrusted.png) -->
+<!-- ![B7 · Telemetry và phân loại của Agent](docs/demo/07-discovery.png) -->
+<!-- ![B8 · Kết nối trước khi ghim đi vào Decoy](docs/demo/08-route-decoy.png) -->
+<!-- ![B9 · Kết nối mới từ cùng IP đi vào Cowrie](docs/demo/09b-route-cowrie.png) -->
+<!-- ![B10 · Tệp mồi trước và sau cùng timeline Cowrie](docs/demo/10a-artifact-before-after.png) -->
+<!-- ![B10 · Đọc lại tệp mồi trong phiên Cowrie](docs/demo/10b-cowrie-readback.png) -->
+
+[Xem vị trí và tiêu chí chụp từng ảnh trong WORKFLOW.md](WORKFLOW.md#44-demo-b1-b10).
+
+---
+
 ## Target Architecture
 
 Mục tiêu tiếp theo là đưa AI Agent thành inline Decision Gateway:
