@@ -5,6 +5,8 @@
 **Document Status:** Current Implementation and Development Roadmap  
 **Last Updated:** November 2026
 
+[Xem ảnh và hướng dẫn chụp demo B1–B10](#44-demo-b1-b10)
+
 ---
 
 ## 1. Project Overview
@@ -325,6 +327,60 @@ Các nhóm hành vi dự kiến nghiên cứu:
 - So sánh hiệu quả của các chiến lược deception trên các kịch bản khác nhau.
 
 Không xem các kịch bản hậu đăng nhập là đã hoàn thành cho đến khi được tích hợp và kiểm chứng bằng telemetry thực tế.
+
+### 4.4. Demo B1-B10
+
+![Menu bộ demo của nhóm, từ B1 Recon đến B10 Verification](docs/demo/00-menu-b1-b10.png)
+
+Các vị trí dưới đây dành cho ảnh của bản demo trên VM Tester. B8–B9 dùng bản demo có SSH Decoy và ghim IP. Ảnh trước/sau trong B10 cần một lần cập nhật mới sau khi triển khai chức năng lưu phiên bản tệp mồi.
+
+Đặt ảnh vào `docs/demo/` theo tên trong bảng. Khi đã có ảnh, bỏ `<!--` và `-->` quanh dòng ảnh tương ứng bên dưới bảng để GitHub hiển thị. Giữ lại IP lab, thời gian và mã phiên. Che API key, mã quản trị, mật khẩu và nội dung khóa riêng.
+
+#### B1-B3 · Mở đầu phiên SSH
+
+| Bước | Tên ảnh trong `docs/demo/` | Nội dung cần thấy |
+| --- | --- | --- |
+| B1 · Recon | `01-recon.png` | Kết quả khám phá dịch vụ trong lab. Giữ dòng nhận diện Gateway và cổng `2223` nếu có. |
+| B2 · Brute Force | `02-brute-force-offline.png` | Kết quả mô phỏng B2 có nhãn `Offline simulation` hoặc `No SSH requests`. Che mật khẩu mẫu. |
+| B3 · SSH Login | `03a-ssh-trusted.png` | Đăng nhập `labuser` bằng khóa từ `192.168.255.50` và log `allow_normal` về Normal `2224`. |
+| B3 · SSH Login | `03b-ssh-untrusted.png` | Phiên SSH lab từ `192.168.255.130` và sự kiện đăng nhập của backend tương ứng. Ghi rõ tuyến quan sát được. |
+
+<!-- ![Kết quả khám phá dịch vụ trong lab](docs/demo/01-recon.png) -->
+<!-- ![Kết quả mô phỏng B2 có nhãn Offline simulation hoặc No SSH requests](docs/demo/02-brute-force-offline.png) -->
+<!-- ![Đăng nhập labuser bằng khóa từ 19216825550 và log allow_normal về Normal 2224](docs/demo/03a-ssh-trusted.png) -->
+<!-- ![Phiên SSH lab từ 192168255130 và sự kiện đăng nhập của backend tương ứng](docs/demo/03b-ssh-untrusted.png) -->
+
+#### B4-B7 · Telemetry sau đăng nhập
+
+| Bước | Tên ảnh trong `docs/demo/` | Nội dung cần thấy |
+| --- | --- | --- |
+| B4 · Transfer | `04-transfer.png` | Kết quả với tệp thử vô hại và sự kiện Cowrie tương ứng. Ghi đúng trạng thái quan sát được, ví dụ đã ghi nhận yêu cầu hoặc hoàn tất. |
+| B5 · Execution Marker | `05-execution-marker.png` | Dấu hiệu của bài kiểm thử trong shell giả và bản ghi telemetry của cùng phiên. |
+| B6 · Session | `06-session.png` | Trang chọn phiên hoặc timeline Cowrie, thấy IP, session ID, mốc mở phiên và mốc đóng nếu đã có. |
+| B7 · Discovery | `07-discovery.png` | Dashboard **Lệnh & telemetry** và kết quả phân loại ở **Phân tích Agent**, đối chiếu theo cùng session ID. |
+
+<!-- ![Kết quả với tệp thử vô hại và sự kiện Cowrie tương ứng](docs/demo/04-transfer.png) -->
+<!-- ![Dấu hiệu của bài kiểm thử trong shell giả và bản ghi telemetry của cùng phiên](docs/demo/05-execution-marker.png) -->
+<!-- ![Trang chọn phiên hoặc timeline Cowrie, thấy IP, session ID, mốc mở phiên và mốc đóng nếu đã có](docs/demo/06-session.png) -->
+<!-- ![Dashboard Lệnh & telemetry và kết quả phân loại ở Phân tích Agent, đối chiếu theo cùng session ID](docs/demo/07-discovery.png) -->
+
+#### B8-B10 · Định tuyến và xác minh
+
+| Bước | Tên ảnh trong `docs/demo/` | Nội dung cần thấy |
+| --- | --- | --- |
+| B8 · Decoy Routing | `08-route-decoy.png` | Gateway ghi `route_to_decoy` tới SSH Decoy `2225` cho IP `.130` trước khi Agent ghim. |
+| B9 · Cowrie Routing | `09a-agent-pin.png` | Agent hoặc bảng ghim hiển thị IP `.130`, session ID kích hoạt và thời điểm ghim. |
+| B9 · Cowrie Routing | `09b-route-cowrie.png` | Một kết nối mới từ cùng IP `.130` có `route_to_honeypot`, `reason=agent_pin` và backend `2226`. Ghi session ID mới nếu có. |
+| B10 · Verification | `10a-artifact-before-after.png` | Mở dòng **Thay đổi tệp mồi** trên dashboard `8501`. Lấy cùng khung hình hai cột **Trước / Sau**, tên tệp, giờ áp dụng và timeline phiên Cowrie. |
+| B10 · Verification | `10b-cowrie-readback.png` | Đọc lại cùng tệp mồi trong shell giả Cowrie. Đối chiếu nội dung với cột **Sau** và ghi mã phiên dùng để xác minh. |
+
+<!-- ![Gateway ghi route_to_decoy tới SSH Decoy 2225 cho IP 130 trước khi Agent ghim](docs/demo/08-route-decoy.png) -->
+<!-- ![Agent hoặc bảng ghim hiển thị IP 130, session ID kích hoạt và thời điểm ghim](docs/demo/09a-agent-pin.png) -->
+<!-- ![Một kết nối mới từ cùng IP 130 có route_to_honeypot, reason=agent_pin và backend 2226](docs/demo/09b-route-cowrie.png) -->
+<!-- ![Mở dòng Thay đổi tệp mồi trên dashboard 8501](docs/demo/10a-artifact-before-after.png) -->
+<!-- ![Đọc lại cùng tệp mồi trong shell giả Cowrie](docs/demo/10b-cowrie-readback.png) -->
+
+Để đối chiếu B8–B10, chụp các ảnh trong cùng lượt chạy. B8 và B9 dùng cùng IP nhưng là hai kết nối khác nhau. B10 đối chiếu giờ Tool API cập nhật tệp với phiên Cowrie thực sự dùng để đọc lại. Nếu chỉ có quyết định `observe_only` hoặc kết quả đề xuất, ghi trạng thái đó trong chú thích ảnh.
 
 ---
 
