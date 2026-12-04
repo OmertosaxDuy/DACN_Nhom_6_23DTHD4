@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 
+DOWNLOAD_ATTEMPT_POINTS = 20
+
 
 @dataclass
 class RoutingDecision:
@@ -43,6 +45,9 @@ def calculate_risk_score(
 
     if "cloud_discovery" in detected_behaviors:
         score += 40
+
+    if "download_attempt" in detected_behaviors:
+        score += DOWNLOAD_ATTEMPT_POINTS
     
     return min(
         score,
@@ -55,6 +60,11 @@ def decide_route(
     score = calculate_risk_score(
         derived_facts
     )
+    download_reason = (
+        f" (download_attempt: +{DOWNLOAD_ATTEMPT_POINTS} before score cap)"
+        if "download_attempt" in (derived_facts.get("detected_behaviors") or ())
+        else ""
+    )
 
     if score >= 60:
         return RoutingDecision(
@@ -62,8 +72,7 @@ def decide_route(
             risk_level="high",
             route="route_to_honeypot",
             reason=(
-                "High-risk malicious behavior "
-                "detected"
+                "High-risk malicious behavior detected" + download_reason
             ),
         )
 
@@ -71,9 +80,9 @@ def decide_route(
         return RoutingDecision(
             risk_score=score,
             risk_level="medium",
-            route="route_to_decoy",
+            route="route_to_honeypot",
             reason=(
-                "Suspicious behavior detected"
+                "Suspicious behavior detected" + download_reason
             ),
         )
 
@@ -82,6 +91,6 @@ def decide_route(
         risk_level="low",
         route="allow_normal",
         reason=(
-            "No strong malicious evidence detected"
+            "No strong malicious evidence detected" + download_reason
         ),
     )

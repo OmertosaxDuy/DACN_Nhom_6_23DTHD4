@@ -23,7 +23,10 @@ def summarize(result, src_ip, observation_seconds=None, analysis_seconds=None):
             "classification_source", "cache_hit")}
         source = row["classification_source"]
         bucket = ("cache" if row["cache_hit"] is True else
-                  "rule" if source in {"literal_echo_rule", "known_decoy_read_rule"} else
+                  "rule" if source in {"literal_echo_rule", "known_decoy_read_rule",
+                                       "configured_sensitive_read_rule", "literal_tmp_write_rule",
+                                       "direct_download_rule", "direct_execution_rule",
+                                       "inventory_rule", "outbound_transfer_rule"} else
                   "llm" if source == "llm" else "unknown")
         row["display_source"] = bucket
         counts[bucket] += 1
@@ -33,6 +36,7 @@ def summarize(result, src_ip, observation_seconds=None, analysis_seconds=None):
         "timestamp": datetime.now(timezone.utc).isoformat(), "src_ip": src_ip,
         "session_id": observation.get("sessions", {}).get("latest_root_session_id"),
         "observation_seconds": observation_seconds, "analysis_seconds": analysis_seconds,
+        "model_response": result.get("model_response"),
         "commands": commands, "source_counts": counts,
         "decision": {key: decision.get(key) for key in (
             "risk_level", "risk_score", "route", "behavior", "evidence",
@@ -40,7 +44,8 @@ def summarize(result, src_ip, observation_seconds=None, analysis_seconds=None):
         "execution": {"status": action.get("status", "not_executed"),
                       "action": action.get("action"),
                       "artifact_name": action.get("artifact_name"),
-                      "session_id": (action.get("result") or {}).get("session_id")},
+                      "session_id": (action.get("result") or {}).get("session_id"),
+                      "event_id": action.get("event_id") or (action.get("result") or {}).get("event_id")},
     }
 
 

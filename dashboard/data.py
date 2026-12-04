@@ -2,6 +2,7 @@
 import ipaddress
 import json
 import subprocess
+import sys
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -77,13 +78,242 @@ def local_cycles(session_id=None, src_ip=None, limit=100):
     return sorted(rows, key=lambda item: item.get("timestamp", ""))[-limit:]
 
 
-def routing(src_ip):
+ROUTE_LABELS = {
+    "allow_normal": "Normal",
+    "route_to_decoy": "SSH Decoy",
+    "route_to_honeypot": "Cowrie Honeypot",
+}
+
+
+def recent_gateway_connections(src_ip=None, *, include_closes=False):
+    """Read the most recent Gateway events in reverse journal order."""
     try:
-        states = json.loads((ROOT / "gateway/routing_state.json").read_text())
-        state = states.get(src_ip)
-        return state if isinstance(state, dict) else {}
-    except (OSError, ValueError):
-        return {}
+        result = subprocess.run(
+            ["journalctl", "-b", "-u", "cyber-gateway.service", "-n", "400",
+             "-o", "cat", "--no-pager"],
+            capture_output=True, text=True, timeout=2, check=True,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return []
+
+    events = []
+    prefixes = ("[ROUTE_EVENT] ", "[ROUTE_CLOSE] ") if include_closes else ("[ROUTE_EVENT] ",)
+    for line in reversed(result.stdout.splitlines()):
+        if not line.startswith(prefixes):
+            continue
+        try:
+            event = json.loads(line.partition(" ")[2])
+        except ValueError:
+            continue
+        if not isinstance(event, dict):
+            continue
+        source, route = event.get("src_ip"), event.get("route")
+        if not isinstance(source, str) or not source or not isinstance(route, str):
+            continue
+        if route in ROUTE_LABELS and (src_ip is None or source == src_ip):
+            events.append(event)
+    return events
+
+
+def gateway_open_sockets(port=2223):
+    """Return established IPv4 socket (peer, inode) pairs for the Gateway listener."""
+    sockets = set()
+    try:
+        with Path("/proc/net/tcp").open(encoding="ascii") as table:
+            next(table, None)
+            for line in table:
+                fields = line.split()
+                if len(fields) < 10 or fields[3] != "01":
+                    continue
+                if int(fields[1].rsplit(":", 1)[1], 16) != port:
+                    continue
+                address = fields[2].split(":", 1)[0]
+                peer = ipaddress.IPv4Address(int(address, 16).to_bytes(4, sys.byteorder))
+                inode = int(fields[9])
+                sockets.add((str(peer), inode))
+    except (OSError, ValueError, IndexError):
+        return None
+    return sockets
+
+
+def gateway_demo_cards(events, sockets, lanes):
+    """Match live sockets to their route and retain the last journal entry per lane."""
+    counts = dict.fromkeys(lanes, 0)
+    latest = {}
+    matched = set()
+    for event in events:
+        lane = (event["src_ip"], event["route"])
+        if lane not in counts:
+            continue
+        latest.setdefault(lane, event)
+        key = (event["src_ip"], event.get("socket_inode"))
+        if sockets is not None and event.get("status") == "connected" and key in sockets and key not in matched:
+            counts[lane] += 1
+            matched.add(key)
+    pending_ips = {ip for ip, inode in sockets - matched} if sockets is not None else set()
+    return counts, latest, pending_ips
+
+
+def gateway_route_summary(src_ip, events):
+    routes = {}
+    for event in events:
+        route, trust = event["route"], event.get("source_trust")
+        if route == "allow_normal" and trust == "trusted":
+            routes.setdefault("normal", event)
+        elif route == "route_to_decoy" and trust in ("unrecognized", "unconfigured"):
+            routes.setdefault("decoy", event)
+        elif route == "route_to_honeypot" and trust in ("unrecognized", "unconfigured"):
+            routes.setdefault("honeypot", event)
+        else:
+            continue
+        if event["src_ip"] == src_ip:
+            routes.setdefault("selected", event)
+        if len(routes) == 4:
+            break
+    return routes
+
+
+def latest_gateway_routes(src_ip):
+    return gateway_route_summary(src_ip, recent_gateway_connections())
+
+
+def event_timestamp(value):
+    if not isinstance(value, str):
+        return None
+    try:
+        when = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return when.timestamp()
+
+
+def active_demo_route(src_ip, events, pin_state):
+    """Predict the next lab route and find its latest connection in this phase."""
+    if pin_state is None:
+        return None, None, None
+
+    selected = [event for event in events if event["src_ip"] == src_ip]
+    if selected and selected[0]["route"] == "allow_normal":
+        return "normal", selected[0], None
+
+    pinned_at = pin_state.get("pinned_at")
+    kind = "honeypot" if pinned_at is not None else "decoy"
+    since = pinned_at if kind == "honeypot" else (pin_state.get("reset_at") or None)
+    route = "route_to_honeypot" if kind == "honeypot" else "route_to_decoy"
+    for event in selected:
+        if event["route"] != route:
+            continue
+        if kind == "honeypot" and event.get("reason") != "agent_pin":
+            continue
+        if since is not None:
+            when = event_timestamp(event.get("timestamp"))
+            if when is None or when < since:
+                continue
+        return kind, event, since
+    return kind, None, since
+
+
+def current_demo_sessions(sessions, kind, connection, since, pin_session_id):
+    if kind not in ("decoy", "honeypot") or not connection:
+        return []
+    recent = []
+    for session in sessions:
+        if kind == "honeypot" and session.get("session_id") == pin_session_id:
+            continue
+        if since is not None:
+            when = event_timestamp(session.get("start_time"))
+            if when is None or when < since:
+                continue
+        recent.append(session)
+    return recent
+
+
+def pin_route_evidence(src_ip, pinned_at, events):
+    """Find Decoy before and a successful pinned Honeypot connection after."""
+    decoy = honeypot = None
+    decoy_time = float("-inf")
+    honeypot_time = float("inf")
+    for event in events:
+        if event["src_ip"] != src_ip or event.get("status") != "connected":
+            continue
+        when = event_timestamp(event.get("timestamp"))
+        if when is None:
+            continue
+        if event["route"] == "route_to_decoy" and decoy_time < when <= pinned_at:
+            decoy, decoy_time = event, when
+        elif (event["route"] == "route_to_honeypot" and event.get("reason") == "agent_pin"
+              and pinned_at <= when < honeypot_time):
+            honeypot, honeypot_time = event, when
+    return decoy, honeypot
+
+
+def pin_analysis_evidence(pin, decoy, cycles):
+    """Choose the last cycle for the pinned session in the observed time window."""
+    first = event_timestamp(decoy.get("timestamp")) if decoy else None
+    candidates = []
+    for cycle in cycles:
+        if cycle.get("session_id") != pin["session_id"] or cycle.get("src_ip") != pin["src_ip"]:
+            continue
+        when = event_timestamp(cycle.get("timestamp"))
+        if when is None or when > pin["pinned_at"] or (first is not None and when < first):
+            continue
+        if (cycle.get("decision") or {}).get("route") == "route_to_honeypot":
+            candidates.append((when, cycle))
+    return max(candidates, key=lambda item: item[0])[1] if candidates else None
+
+
+def connection_rows(events, sockets):
+    """Pair start/close by ID while retaining legacy connection records."""
+    opened, closed = {}, {}
+    for event in events:
+        connection_id = event.get("connection_id")
+        if isinstance(connection_id, str) and connection_id:
+            by_id = closed if event.get("status") == "disconnected" else opened
+            by_id.setdefault(connection_id, event)
+
+    rows, seen = [], set()
+    for entry in events:
+        connection_id = entry.get("connection_id")
+        if isinstance(connection_id, str) and connection_id:
+            if connection_id in seen:
+                continue
+            seen.add(connection_id)
+            start, end = opened.get(connection_id), closed.get(connection_id)
+        else:
+            if entry.get("status") == "disconnected":
+                continue
+            start, end = entry, None
+        event = start if start is not None else end
+        status = event.get("status")
+        socket_inode = event.get("socket_inode")
+        key = (event["src_ip"], socket_inode)
+        if end is not None:
+            tcp = "Đã ngắt kết nối"
+        elif status == "connected":
+            if sockets is None or not socket_inode:
+                tcp = "Đã kết nối · chưa rõ lúc ngắt"
+            else:
+                tcp = "Đang kết nối" if key in sockets else "Không còn TCP · chưa có giờ ngắt"
+        else:
+            tcp = {"backend_error": "Lỗi kết nối", "setup_failed": "Lỗi thiết lập"}.get(status, "Chưa rõ")
+        rows.append({
+            "Giờ vào (VN)": display_time(start.get("timestamp") if start is not None else None),
+            "Giờ ngắt (VN)": display_time(end.get("timestamp") if end is not None else None),
+            "IP nguồn": event["src_ip"],
+            "Cổng nguồn": event.get("src_port"),
+            "Tuyến": ROUTE_LABELS[event["route"]],
+            "Đích": event.get("backend") or "—",
+            "TCP": tcp,
+            "Lý do": {
+                "source_ip_trusted": "IP tin cậy",
+                "source_ip_not_trusted": "IP ngoài danh sách tin cậy",
+                "agent_pin": "IP đang được ghim",
+                "pin_state_unavailable": "Không đọc được trạng thái ghim",
+            }.get(event.get("reason"), event.get("reason") or "—"),
+        })
+    return rows
 
 
 def service_status(unit):
@@ -120,3 +350,39 @@ def history_rows(events):
             "Fingerprint": parts[2] if len(parts) == 3 and parts[0] == "updated" else "—",
             "Kết quả API": result})
     return output
+
+
+def artifact_session_timeline(event, sessions):
+    changed_at = event_timestamp(event.get("timestamp"))
+    if changed_at is None:
+        return []
+    trigger = event.get("session_id")
+    ordered = sorted(
+        (row for row in sessions if event_timestamp(row.get("start_time")) is not None),
+        key=lambda row: event_timestamp(row["start_time"]),
+    )
+    before = [row for row in ordered if event_timestamp(row["start_time"]) <= changed_at]
+    after = [row for row in ordered if event_timestamp(row["start_time"]) > changed_at]
+    nearby = {row.get("session_id") for row in before[-4:] + after[:4]}
+
+    entries = [(changed_at, {
+        "Giờ Việt Nam": display_time(event["timestamp"]),
+        "Sự kiện": "Tool API cập nhật tệp mồi",
+        "Phiên Cowrie": trigger or "—",
+    })]
+    for row in ordered:
+        session = row.get("session_id")
+        if not session or (session != trigger and session not in nearby):
+            continue
+        start, end = row["start_time"], row.get("end_time")
+        started_at, ended_at = event_timestamp(start), event_timestamp(end)
+        label = "Mở phiên kích hoạt" if session == trigger else "Mở phiên Cowrie"
+        entries.append((started_at, {
+            "Giờ Việt Nam": display_time(start), "Sự kiện": label, "Phiên Cowrie": session,
+        }))
+        if ended_at is not None:
+            entries.append((ended_at, {
+                "Giờ Việt Nam": display_time(end), "Sự kiện": "Đóng phiên Cowrie", "Phiên Cowrie": session,
+            }))
+
+    return [row for _, row in sorted(entries, key=lambda entry: entry[0])]

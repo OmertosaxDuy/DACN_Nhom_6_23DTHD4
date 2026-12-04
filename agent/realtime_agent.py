@@ -1,3 +1,4 @@
+import sqlite3
 import time
 import requests
 import traceback
@@ -10,6 +11,9 @@ from agent.test_hybrid_agent import (
     build_observation,
     run_agent_cycle,
 )
+
+from dashboard.progress import track_analysis
+from gateway.demo_pins import pin_ip
 
 from agent.routing_policy import (
     decide_route,
@@ -354,14 +358,15 @@ def main():
                      "[TRIGGER] Starting AI analysis..."
                   )
 
-                  agent_result = run_agent_cycle(
-                    ATTACKER_IP,
-                    preferred_session_id=session_id,
-                  )
-                  if not isinstance(agent_result, dict):
-                      raise RuntimeError(
-                          "Agent cycle returned no result; telemetry remains pending"
+                  with track_analysis(ATTACKER_IP, session_id):
+                      agent_result = run_agent_cycle(
+                        ATTACKER_IP,
+                        preferred_session_id=session_id,
                       )
+                      if not isinstance(agent_result, dict):
+                          raise RuntimeError(
+                              "Agent cycle returned no result; telemetry remains pending"
+                          )
                 else:
                    print( 
                       "[TRIGGER] No commands; "
@@ -408,6 +413,15 @@ def main():
                      risk_level=risk_level,
                      route=route,
                 ) 
+
+                if command_count > 0 and route == "route_to_honeypot" and risk_level == "high":
+                    command_rows = (agent_result.get("analysis") or {}).get("command_analysis", [])
+                    if any(row.get("suspicious") is True for row in command_rows):
+                        try:
+                            if pin_ip(ATTACKER_IP, session_id, risk_score, latest_session.get("start_time")):
+                                print(f"[DEMO_PIN] src_ip={ATTACKER_IP} session={session_id}", flush=True)
+                        except (OSError, sqlite3.Error) as error:
+                            print(f"[DEMO_PIN] Could not persist the routing pin: {error}", flush=True)
 
                 if active_run_id:
                    action_status = (
