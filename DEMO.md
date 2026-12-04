@@ -4,14 +4,15 @@
 
 Demo cho thấy Gateway xử lý các kết nối SSH trong lab và Agent phân tích hành vi từ phiên quan sát được. Khi quay, ưu tiên **hai kết nối SSH thật có mã khác nhau**, **mốc Agent ghim IP**, và **phiên Cowrie tương ứng**.
 
-| Hạng mục | Bằng chứng đã có từ log | Mức xác nhận |
-|---|---|---|
-| Decoy → Cowrie | 10:09:04 vào Decoy `2225`. 10:11:37 vào Cowrie `2226` với `agent_pin`. Hai mã kết nối khác nhau. | Đã xác nhận ở Gateway |
-| Phân tích hành vi | Chu kỳ 14:00:19 phân tích 26 lệnh trong 43,1 giây, gồm 22 Quy tắc và 4 LLM. Điểm rủi ro 100. | Đã xác nhận ở Agent |
-| Agent tự ghim trong cùng lượt quay | Chu kỳ 14:00:19 đến sau một kết nối Cowrie lúc 13:59:31. Cần quay hoặc trích thêm mốc ghim của đúng phiên kích hoạt. | Còn thiếu một chuỗi bằng chứng cùng lượt |
-| Thực thi hành động thích ứng | Chu kỳ trên ghi `observe_only` và `no_action`. | Đã xác nhận lượt đó chỉ quan sát |
+| Hạng mục | Bằng chứng đã ghi nhận |
+|---|---|
+| SSH vào Decoy | Phiên `1a26004a4320` từ `192.168.255.130:52947` lúc 15:16:54. Gateway ghi đích `127.0.0.1:2225` và Cowrie ghi đăng nhập thành công. |
+| Phân tích hành vi | Chu kỳ `77900501` của phiên `a24dce67ff04` gắn nhãn `cloud_discovery` bằng LLM trong 18,74 giây. Điểm rủi ro 40, tuyến dự kiến Cowrie và thực thi **Chỉ quan sát**. |
+| Agent ghim IP và Gateway chuyển tuyến | IP `192.168.255.130` vào Decoy lúc 19:10:47. Agent ghim phiên `fd5c3bb3b780` lúc 19:11:28 với điểm 100. Kết nối mới từ cổng nguồn `49079` vào Cowrie `2226` lúc 19:23:19 và đăng nhập thành công. |
+| Tuyến Normal | IP tin cậy `192.168.255.50` có một kết nối TCP đang mở trên tuyến `2224`. |
+| Cập nhật tệp mồi | Tool API ghi bản mới của `backup_credentials.txt` lúc 19:57:36, sau khi xử lý phiên `f4449f72e028`. Bản ghi trước/sau cho thấy mật khẩu mồi đổi. |
 
-Các mốc trên dùng giờ Việt Nam. Khi trích ảnh, giữ giờ và mã phiên nhất quán. Đừng ghép chu kỳ 14:00:19 làm nguyên nhân của kết nối 13:59:31.
+Tất cả thời điểm trong ảnh là ngày 04/12/2026 theo giờ Việt Nam. **Ảnh 02, ảnh 03 và ảnh 08 thuộc các lượt riêng.** Ảnh **04–06** nối bằng chứng của cùng một chuỗi chuyển tuyến, từ lúc ghim IP đến lúc phiên mới đăng nhập vào Cowrie.
 
 ## Giới hạn của kịch bản đã chạy
 
@@ -30,44 +31,59 @@ Các mốc trên dùng giờ Việt Nam. Khi trích ảnh, giữ giờ và mã p
 
 **Ảnh bổ sung nếu cần** gồm phiên Normal của IP tin cậy và kết quả một hành động thích ứng đã thực thi. Mỗi ảnh bổ sung cần có log tương ứng của lượt đó.
 
-## Vị trí chèn ảnh
+## Ảnh minh chứng
 
-Đặt ảnh dưới [`docs/demo/`](docs/demo/README.md) theo tên trong từng mục. Khi đã có ảnh, bỏ dấu chú thích HTML quanh dòng ảnh tương ứng. Không đưa mật khẩu, token hay nội dung tệp mồi vào ảnh.
+Các ảnh nằm trong [thư mục ảnh demo](docs/demo/README.md). Thông tin xác thực trong các ảnh Cowrie và ảnh trước/sau là dữ liệu mồi của lab.
 
 ### 01 · Tổng quan trước lượt quay
 
-Cần thấy ba thẻ tuyến, trạng thái dịch vụ và bối cảnh lab.
-<!-- ![Tổng quan trước lượt quay](docs/demo/01-overview.png) -->
+Tool API, Agent và Gateway sẵn sàng. Dashboard hiển thị cả ba tuyến và cho thấy IP `192.168.255.130` chưa được bật chuyển hướng sang Cowrie ở thời điểm chụp.
+
+![Tổng quan trước lượt quay](docs/demo/01-overview.webp)
 
 ### 02 · SSH thật và vào Decoy
 
-Chụp terminal SSH với một dòng phản hồi vô hại. Chụp thêm dòng Gateway gồm thời gian, tuyến Decoy, backend, mã kết nối và trạng thái. Có thể ghép hai cửa sổ trong một ảnh.
-<!-- ![Phiên SSH thật và Gateway chọn Decoy](docs/demo/02-ssh-decoy.png) -->
+Gateway ghi kết nối từ `192.168.255.130:52947` vào SSH Decoy `2225` lúc **15:16:54**. Bản ghi Cowrie cùng IP, cổng nguồn và thời điểm có sự kiện `cowrie.login.success` thuộc phiên `1a26004a4320`.
+
+![Gateway ghi kết nối vào SSH Decoy](docs/demo/02-ssh-decoy.webp)
+
+![Cowrie xác nhận đăng nhập của phiên Decoy](docs/demo/02-ssh-decoy-login.webp)
 
 ### 03 · Chu kỳ phân tích của phiên
 
-Chụp mã phiên hoặc chu kỳ, số lệnh, số theo Quy tắc và LLM, độ trễ, điểm rủi ro và tuyến đề xuất. Có thể dùng một ảnh thứ hai nếu không vừa khung.
-<!-- ![Chu kỳ Agent và quyết định tuyến](docs/demo/03-agent-cycle.png) -->
+Phiên `a24dce67ff04`, chu kỳ `77900501`, có một mục được LLM gắn nhãn `cloud_discovery`. Lượt này mất **18,74 giây**, có **40 điểm rủi ro** và ghi nhận **Chỉ quan sát** ở phần thực thi.
+
+![Chu kỳ phân tích và kết quả của Agent](docs/demo/03-agent-cycle.webp)
 
 ### 04 · Mốc ghim IP
 
-Chụp Điều phối IP, giữ IP, mã phiên kích hoạt và giờ ghim trong cùng ảnh. Dòng `[DEMO_PIN]` của Agent journal là bằng chứng bổ sung.
-<!-- ![Thời điểm và phiên kích hoạt ghim IP](docs/demo/04-pin-evidence.png) -->
+Trang Điều phối IP đối chiếu kết nối vào Decoy lúc **19:10:47** với phiên kích hoạt `fd5c3bb3b780`. Agent ghim IP lúc **19:11:28** với **100 điểm rủi ro**. Tại thời điểm chụp, bảng còn chờ kết nối mới vào Cowrie.
+
+![Thời điểm và phiên kích hoạt ghim IP](docs/demo/04-pin-evidence.webp)
 
 ### 05 · Kết nối mới vào Cowrie
 
-Cần thấy dòng Gateway có Cowrie `2226`, `agent_pin`, `connected`, và mã kết nối khác ảnh 02.
-<!-- ![Gateway xác nhận kết nối mới vào Cowrie](docs/demo/05-gateway-cowrie.png) -->
+Gateway ghi kết nối mới từ `192.168.255.130:49079` lúc **19:23:19**, đích **`127.0.0.1:2226`**, trạng thái TCP **Đang kết nối**. Cùng bảng còn có kết nối Decoy trước lúc ghim, với cổng nguồn `52729`.
+
+![Lịch sử Gateway xác nhận kết nối mới vào Cowrie](docs/demo/05-gateway-cowrie.webp)
 
 ### 06 · Phiên SSH mới trong Cowrie
 
-Chụp bản ghi mở phiên, xác thực thành công nếu có, và một tương tác vô hại. Giữ giờ và thông tin đối chiếu với ảnh 05 trong khung.
-<!-- ![Cowrie ghi nhận phiên SSH thật](docs/demo/06-cowrie-session.png) -->
+Nhật ký Cowrie ghi `cowrie.session.connect` và `cowrie.login.success` lúc **19:23:19**. IP và cổng nguồn `192.168.255.130:49079` khớp với kết nối mới trong ảnh 05.
 
-### 07 · Tuyến Normal của IP tin cậy, nếu trình bày
+![Cowrie ghi nhận kết nối và xác thực SSH thành công](docs/demo/06-cowrie-session.webp)
 
-Chụp một phiên demo tương ứng và dòng Gateway có `allow_normal` tới `2224`.
-<!-- ![IP tin cậy đi vào tuyến Normal](docs/demo/07-normal-optional.png) -->
+### 07 · Tuyến Normal của IP tin cậy
+
+Thẻ **Normal · 2224** cho thấy một kết nối TCP đang mở từ IP tin cậy `192.168.255.50`, với lần kết nối gần nhất lúc **19:28:00**.
+
+![IP tin cậy đi vào tuyến Normal](docs/demo/07-normal-optional.webp)
+
+### 08 · Cập nhật tệp mồi
+
+Phiên kích hoạt `f4449f72e028` đóng lúc **19:56:55**. Tool API cập nhật `backup_credentials.txt` lúc **19:57:36**. So sánh trước/sau cho thấy mật khẩu mồi đổi sang giá trị ngẫu nhiên dạng văn bản và tên tài khoản giữ nguyên.
+
+![Nội dung trước và sau khi Tool API cập nhật mật khẩu mồi](docs/demo/08-artifact-update.webp)
 
 ## Video demo
 
