@@ -1,6 +1,5 @@
 """Offline regression checks: no API, SSH or model service calls."""
 import json
-import re
 import unittest
 from copy import deepcopy
 from types import SimpleNamespace
@@ -10,7 +9,7 @@ from agent.analysis_agent import AnalysisAgent
 from agent import campaign_performance as perf
 
 
-def observation(command="uname -a", sid="campaign-a", score=1):
+def observation(command="sample status", sid="campaign-a", score=1):
     return {"sessions": {"latest_root_session_id": sid},
             "derived_facts": {"recent_attacker_commands": [command],
                               "test_score": score}}
@@ -29,7 +28,7 @@ class CacheTests(unittest.TestCase):
         def chat(**kwargs):
             prompt = kwargs["messages"][0]["content"]
             command = prompt.rsplit("Observed commands:\n", 1)[1].splitlines()[0]
-            command = re.sub(r"^1\. ", "", command)
+            command, = json.loads(command)
             self.calls.append(command)
             behaviors = ["credential_discovery"] if "shadow" in command else ["system_discovery"]
             return {"message": {"content": json.dumps({"command_analysis": [{
@@ -50,9 +49,9 @@ class CacheTests(unittest.TestCase):
     def test_new_commands_only(self):
         self.analyzer().analyze(observation())
         obs = observation()
-        obs["derived_facts"]["recent_attacker_commands"].append("ps aux")
+        obs["derived_facts"]["recent_attacker_commands"].append("sample inventory")
         self.analyzer().analyze(obs)
-        self.assertEqual(self.calls, ["uname -a", "ps aux"])
+        self.assertEqual(self.calls, ["sample status", "sample inventory"])
 
     def test_repeated_occurrences_keep_order_and_counts(self):
         obs = observation("cat /etc/shadow")
@@ -93,7 +92,7 @@ class CacheTests(unittest.TestCase):
 
     def test_bounded_lru(self):
         with patch.object(perf, "MAX_CACHE_ENTRIES", 2):
-            for command in ("uname -a", "ps aux", "id", "uname -a"):
+            for command in ("sample status", "sample inventory", "sample identity", "sample status"):
                 self.analyzer().analyze(observation(command))
         self.assertEqual(len(self.calls), 4)
 

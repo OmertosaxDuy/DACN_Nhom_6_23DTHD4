@@ -11,6 +11,7 @@ def result():
     return {"observation": {"sessions": {"latest_root_session_id": "s1"}},
         "analysis": {"command_analysis": [
             {"command": "echo marker", "classification_source": "literal_echo_rule"},
+            {"command": "whoami", "classification_source": "inventory_rule"},
             {"command": "ps aux", "classification_source": "llm"},
             {"command": "ps aux", "classification_source": "llm", "cache_hit": True},
             {"command": "old record"}]},
@@ -21,7 +22,7 @@ def result():
 class DashboardTests(unittest.TestCase):
     def test_source_counts_keep_unknown_and_cache_distinct(self):
         row = telemetry.summarize(result(), "192.168.255.130", 0.1, 2.5)
-        self.assertEqual(row["source_counts"], dict(rule=1, llm=1, cache=1, unknown=1))
+        self.assertEqual(row["source_counts"], dict(rule=2, llm=1, cache=1, unknown=1))
 
     def test_does_not_save_full_observation_or_artifact_contents(self):
         row = telemetry.summarize(result(), "192.168.255.130")
@@ -64,6 +65,21 @@ class DashboardTests(unittest.TestCase):
         rows = data.history_rows([{"action": "update_artifact", "result": "updated:db_config:12345678"}])
         self.assertEqual(rows[0]["Artifact"], "db_config")
         self.assertNotIn("verified", json.dumps(rows))
+
+    def test_pin_evidence_requires_new_pinned_connection(self):
+        addr = "192.0.2.10"
+        def event(route, reason, timestamp, status="connected"):
+            return dict(src_ip=addr, route=route, reason=reason,
+                        timestamp=timestamp, status=status)
+
+        decoy = event("route_to_decoy", "source_ip_not_trusted", "2026-12-04T03:00:00Z")
+        before = event("route_to_honeypot", "agent_pin", "2026-12-04T03:00:01Z")
+        failed = event("route_to_honeypot", "agent_pin", "2026-12-04T03:00:03Z", "backend_error")
+        confirmed = event("route_to_honeypot", "agent_pin", "2026-12-04T03:00:04Z")
+        pinned = data.event_timestamp("2026-12-04T03:00:02Z")
+        self.assertEqual(data.pin_route_evidence(addr, pinned, [failed, before, decoy]), (decoy, None))
+        self.assertEqual(data.pin_route_evidence(addr, pinned, [confirmed, failed, before, decoy]),
+                         (decoy, confirmed))
 
     def test_timestamp_is_converted_to_vietnam(self):
         self.assertEqual(data.display_time("2026-11-17T03:00:00Z"), "17/11 10:00:00")

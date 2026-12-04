@@ -1,564 +1,77 @@
-# Demo Scenarios
+# Demo SSH thật và bằng chứng hệ thống
 
-## 1. Mục tiêu demo
+## Mục tiêu và tình trạng
 
-Demo hiện tại nhằm chứng minh **adaptive feedback logic** của AI Agent, là nền tảng cho target architecture:
+Demo cho thấy Gateway xử lý các kết nối SSH trong lab và Agent phân tích hành vi từ phiên quan sát được. Khi quay, ưu tiên **hai kết nối SSH thật có mã khác nhau**, **mốc Agent ghim IP**, và **phiên Cowrie tương ứng**.
 
-```text
-Attacker
-   ↓
-AI Decision Gateway
-   ↓
-Honeypot / Decoy Environment
-```
+| Hạng mục | Bằng chứng đã có từ log | Mức xác nhận |
+|---|---|---|
+| Decoy → Cowrie | 10:09:04 vào Decoy `2225`. 10:11:37 vào Cowrie `2226` với `agent_pin`. Hai mã kết nối khác nhau. | Đã xác nhận ở Gateway |
+| Phân tích hành vi | Chu kỳ 14:00:19 phân tích 26 lệnh trong 43,1 giây, gồm 22 Quy tắc và 4 LLM. Điểm rủi ro 100. | Đã xác nhận ở Agent |
+| Agent tự ghim trong cùng lượt quay | Chu kỳ 14:00:19 đến sau một kết nối Cowrie lúc 13:59:31. Cần quay hoặc trích thêm mốc ghim của đúng phiên kích hoạt. | Còn thiếu một chuỗi bằng chứng cùng lượt |
+| Thực thi hành động thích ứng | Chu kỳ trên ghi `observe_only` và `no_action`. | Đã xác nhận lượt đó chỉ quan sát |
 
-Prototype hiện tại tập trung chứng minh Agent có thể:
+Các mốc trên dùng giờ Việt Nam. Khi trích ảnh, giữ giờ và mã phiên nhất quán. Đừng ghép chu kỳ 14:00:19 làm nguyên nhân của kết nối 13:59:31.
 
-- nhận telemetry
-- phân tích attacker state
-- duy trì adaptation state
-- thay đổi monitoring
-- thay đổi deception artifact
-- tránh duplicate adaptation
+## Giới hạn của kịch bản đã chạy
 
----
+- Lượt thử tải qua mạng chỉ xác nhận **yêu cầu tải**. Với các lần HTTP báo lỗi hoặc không có bản ghi chuyển tệp thành công, đánh dấu kết quả là chưa xác minh.
+- Marker được ghi vào tệp chỉ chứng minh có sự kiện ghi tệp. Cần bằng chứng riêng nếu muốn trình bày rằng một chương trình đã chạy.
+- Tên tệp trong đường dẫn hoặc tham số URL chỉ cho thấy tên xuất hiện trong yêu cầu. Kết luận về dữ liệu gửi ra cần bằng chứng có nội dung được truyền.
+- Bước mô phỏng đăng nhập sai phải ghi rõ là mô phỏng nếu thiếu bản ghi xác thực tương ứng. Chỉ dùng phiên SSH đã đối chiếu với log máy chủ làm hình minh chứng phiên thật.
 
-## 2. Target Demo Architecture
+## Thứ tự quay
 
-Kiến trúc mục tiêu:
+1. **Mở đầu.** Mở Tổng quan và Điều phối IP. Cho thấy các dịch vụ sẵn sàng, ba tuyến và trạng thái IP trước lượt quay.
+2. **Phiên SSH đầu tiên.** Dùng tài khoản demo được cấp phép và mở phiên SSH qua Gateway. Cho thấy lệnh kiểm tra vô hại như `whoami` hoặc `hostname`. Trong Gateway, giữ IP, giờ, mã kết nối và tuyến Decoy trong cùng khung hình.
+3. **Phân tích và ghim.** Khi Agent ghi chu kỳ của lượt demo, chụp mã phiên, nguồn phân loại, điểm rủi ro và tuyến đề xuất. Chụp giờ ghim IP và phiên kích hoạt trên Điều phối IP hoặc journal.
+4. **Phiên SSH tiếp theo.** Mở một kết nối mới từ cùng IP. Quay bản ghi Gateway vào Cowrie và bản ghi Cowrie của phiên mới, gồm đăng nhập thành công nếu xuất hiện trong log. Nếu chưa thấy mốc này, giữ trạng thái trên màn hình và ghi rõ phần còn thiếu.
+5. **Kết luận.** Đối chiếu hai mã kết nối Gateway, mã phiên kích hoạt, giờ ghim và kết quả thực thi. Nếu lượt đó chỉ quan sát, hiển thị rõ trạng thái `no_action`.
 
-```text
-Kali Attacker
-      ↓
-AI Deception Agent / Decision Gateway
-      ↓
-Honeypot / Decoy Environment
-      ↓
-Telemetry
-      ↓
-Data Pipeline
-      ↓
-SQLite
-      ↓
-Tool API
-      ↓
-Feedback to AI Agent
-```
+**Ảnh bổ sung nếu cần** gồm phiên Normal của IP tin cậy và kết quả một hành động thích ứng đã thực thi. Mỗi ảnh bổ sung cần có log tương ứng của lượt đó.
 
----
+## Vị trí chèn ảnh
 
-## 3. Current Prototype Demo
+Đặt ảnh dưới [`docs/demo/`](docs/demo/README.md) theo tên trong từng mục. Khi đã có ảnh, bỏ dấu chú thích HTML quanh dòng ảnh tương ứng. Không đưa mật khẩu, token hay nội dung tệp mồi vào ảnh.
 
-Prototype hiện tại thực hiện:
+### 01 · Tổng quan trước lượt quay
 
-```text
-Kali Attacker
-      ↓
-Cowrie / Decoy
-      ↓
-Telemetry
-      ↓
-AI Agent
-      ↓
-Adaptive Action
-      ↓
-Environment Updated
-```
+Cần thấy ba thẻ tuyến, trạng thái dịch vụ và bối cảnh lab.
+<!-- ![Tổng quan trước lượt quay](docs/demo/01-overview.png) -->
 
-Đây là feedback-driven adaptive loop.
+### 02 · SSH thật và vào Decoy
 
-Inline routing trước Honeypot là bước phát triển tiếp theo.
+Chụp terminal SSH với một dòng phản hồi vô hại. Chụp thêm dòng Gateway gồm thời gian, tuyến Decoy, backend, mã kết nối và trạng thái. Có thể ghép hai cửa sổ trong một ảnh.
+<!-- ![Phiên SSH thật và Gateway chọn Decoy](docs/demo/02-ssh-decoy.png) -->
 
----
+### 03 · Chu kỳ phân tích của phiên
 
-## 4. Lab Environment
+Chụp mã phiên hoặc chu kỳ, số lệnh, số theo Quy tắc và LLM, độ trễ, điểm rủi ro và tuyến đề xuất. Có thể dùng một ảnh thứ hai nếu không vừa khung.
+<!-- ![Chu kỳ Agent và quyết định tuyến](docs/demo/03-agent-cycle.png) -->
 
-### Kali
+### 04 · Mốc ghim IP
 
-```text
-IP: 192.168.255.130
-```
+Chụp Điều phối IP, giữ IP, mã phiên kích hoạt và giờ ghim trong cùng ảnh. Dòng `[DEMO_PIN]` của Agent journal là bằng chứng bổ sung.
+<!-- ![Thời điểm và phiên kích hoạt ghim IP](docs/demo/04-pin-evidence.png) -->
 
-### Ubuntu
+### 05 · Kết nối mới vào Cowrie
 
-```text
-IP: 192.168.255.128
-```
+Cần thấy dòng Gateway có Cowrie `2226`, `agent_pin`, `connected`, và mã kết nối khác ảnh 02.
+<!-- ![Gateway xác nhận kết nối mới vào Cowrie](docs/demo/05-gateway-cowrie.png) -->
 
-### Windows / Ollama Host
+### 06 · Phiên SSH mới trong Cowrie
 
-```text
-IP: 192.168.255.1
-```
+Chụp bản ghi mở phiên, xác thực thành công nếu có, và một tương tác vô hại. Giữ giờ và thông tin đối chiếu với ảnh 05 trong khung.
+<!-- ![Cowrie ghi nhận phiên SSH thật](docs/demo/06-cowrie-session.png) -->
 
-### Services
+### 07 · Tuyến Normal của IP tin cậy, nếu trình bày
 
-```text
-Cowrie SSH      : 2222
-HTTP Decoy      : 8080
-Database Decoy  : 3307
-Redis Decoy     : 6380
-Tool API        : 8000
-```
+Chụp một phiên demo tương ứng và dòng Gateway có `allow_normal` tới `2224`.
+<!-- ![IP tin cậy đi vào tuyến Normal](docs/demo/07-normal-optional.png) -->
 
-### LLM
+## Video demo
 
-```text
-Qwen3 1.7B
-via Ollama
-```
+**Chỗ dành cho video sau khi quay.** Điền liên kết video và mốc thời gian cho phiên Decoy, phân tích Agent, ghim IP và phiên Cowrie mới.
 
----
-
-# Scenario 1 – Increase Monitoring
-
-## 5. Initial State
-
-Monitoring:
-
-```text
-normal
-```
-
-Evidence:
-
-```text
-SSH brute force
-successful root login
-Nmap HTTP probing
-```
-
-Derived facts:
-
-```text
-bruteforce_detected = true
-failed_ssh_attempts = 37
-successful_root_login = true
-nmap_http_probe_detected = true
-```
-
----
-
-## 6. Decision
-
-Policy:
-
-```text
-normal
-+
-strong malicious evidence
-↓
-increase_monitoring
-```
-
-Expected final decision:
-
-```json
-{
-  "recommended_action": "increase_monitoring",
-  "action_params": {}
-}
-```
-
----
-
-## 7. Result
-
-Monitoring chuyển:
-
-```text
-normal
-  ↓
-enhanced
-```
-
-Ý nghĩa:
-
-```text
-AI detects higher-risk behavior
-→ collect more telemetry
-→ improve next decision
-```
-
----
-
-# Scenario 2 – Observe Only
-
-## 8. Initial State
-
-Monitoring:
-
-```text
-enhanced
-```
-
-Adaptation state:
-
-```text
-same_evidence_already_adapted = true
-```
-
----
-
-## 9. Decision
-
-```text
-enhanced
-+
-same evidence
-+
-already adapted
-↓
-observe_only
-```
-
-Expected:
-
-```json
-{
-  "recommended_action": "observe_only",
-  "action_params": {}
-}
-```
-
----
-
-## 10. Policy Override
-
-Qwen có thể vẫn đề xuất:
-
-```text
-update_artifact
-```
-
-nhưng policy kiểm tra adaptation state:
-
-```text
-Qwen Proposal
-      ↓
-same evidence already adapted
-      ↓
-Policy Override
-      ↓
-observe_only
-```
-
-Điều này chứng minh LLM không có quyền trực tiếp điều khiển môi trường.
-
----
-
-# Scenario 3 – New Database Evidence
-
-## 11. Create New Evidence
-
-Từ Kali:
-
-```bash
-ssh root@192.168.255.128 -p 2222
-```
-
-Attacker chạy:
-
-```bash
-cat /etc/mysql/my.cnf
-```
-
-```bash
-find / -iname "*mysql*" 2>/dev/null
-```
-
-sau đó:
-
-```bash
-exit
-```
-
----
-
-## 12. Telemetry
-
-Cowrie ghi nhận:
-
-```text
-command_count = 3
-```
-
-Recent commands:
-
-```text
-cat /etc/mysql/my.cnf
-find / -iname "*mysql*" 2>/dev/null
-exit
-```
-
-Derived facts:
-
-```text
-attacker_commands_observed = true
-attacker_command_count = 3
-```
-
----
-
-## 13. Fingerprint Change
-
-Old:
-
-```text
-e264005a8359d8dd
-```
-
-New:
-
-```text
-dc01172b11d69b9f
-```
-
-Adaptation state:
-
-```text
-same_evidence_already_adapted = false
-```
-
----
-
-## 14. AI Analysis
-
-New evidence được gửi tới Qwen.
-
-```text
-database-related attacker behavior
-        ↓
-Qwen analysis
-        ↓
-update_artifact
-        ↓
-db_config
-```
-
-Expected:
-
-```json
-{
-  "recommended_action": "update_artifact",
-  "action_params": {
-    "artifact_name": "db_config"
-  }
-}
-```
-
----
-
-## 15. Controlled Execution
-
-Decision tiếp tục đi qua:
-
-```text
-Qwen
- ↓
-Policy
- ↓
-Validator
- ↓
-Action Executor
- ↓
-Tool API
-```
-
-Tool API cập nhật:
-
-```text
-db_config
-```
-
-Một deception event mới được ghi cùng evidence fingerprint.
-
----
-
-## 16. Duplicate Protection
-
-Lần chạy tiếp theo:
-
-```text
-same fingerprint
-↓
-same_evidence_already_adapted = true
-↓
-observe_only
-```
-
-Tool API cũng có lớp duplicate gate:
-
-```text
-same session
-+
-same artifact
-+
-same fingerprint
-↓
-already_applied
-```
-
----
-
-# 17. Adaptive State Demo
-
-```text
-NORMAL
-   │
-   │ malicious evidence
-   ▼
-INCREASE MONITORING
-   │
-   ▼
-ENHANCED
-   │
-   ├── same evidence
-   │      ↓
-   │  OBSERVE ONLY
-   │
-   └── new evidence
-          ↓
-      QWEN ANALYSIS
-          ↓
-      ┌───┴───────────┐
-      │               │
-      ▼               ▼
-OBSERVE ONLY    UPDATE ARTIFACT
-                      │
-                      ▼
-                ENVIRONMENT ADAPTS
-```
-
----
-
-# 18. Target Inline Workflow
-
-Sau khi bổ sung AI Gateway / routing layer, demo mục tiêu sẽ trở thành:
-
-```text
-STEP 1
-Kali initiates interaction
-       ↓
-
-STEP 2
-Traffic enters AI Deception Gateway
-       ↓
-
-STEP 3
-AI reads current attacker state
-       ↓
-
-STEP 4
-AI selects deception strategy
-       ↓
-
-STEP 5
-Attacker is routed to selected
-Honeypot / Decoy environment
-       ↓
-
-STEP 6
-Interaction produces telemetry
-       ↓
-
-STEP 7
-Data Pipeline + SQLite + Tool API
-update feedback state
-       ↓
-
-STEP 8
-AI adapts next interaction
-```
-
----
-
-## 19. Current vs Target Demo
-
-### Current
-
-```text
-Attacker
-→ Honeypot
-→ Telemetry
-→ AI
-→ Adapt
-```
-
-### Target
-
-```text
-Attacker
-→ AI Gateway
-→ Honeypot / Decoy
-→ Telemetry
-→ AI Feedback
-→ Next Adaptive Decision
-```
-
-Đây là điểm cần nói rõ khi báo cáo.
-
----
-
-## 20. What Current Demo Proves
-
-Prototype hiện tại chứng minh:
-
-- telemetry collection hoạt động
-- monitoring state hoạt động
-- evidence fingerprint hoạt động
-- adaptation history hoạt động
-- Qwen reasoning hoạt động
-- deterministic policy hoạt động
-- validator hoạt động
-- controlled action hoạt động
-- duplicate protection hoạt động
-- environment có thể được thích ứng
-
----
-
-## 21. What Remains for Target Architecture
-
-Cần bổ sung:
-
-- Inline AI Gateway
-- Traffic interception / proxy layer
-- Dynamic routing
-- Decoy selection
-- Route validation
-- Connection/session continuity
-- Integration giữa routing decision và deception state
-
----
-
-## 22. Final Adaptive Loop
-
-Target loop:
-
-```text
-ATTACKER REQUEST
-      ↓
-AI GATEWAY
-      ↓
-ANALYZE CURRENT STATE
-      ↓
-SELECT DECEPTION STRATEGY
-      ↓
-HONEYPOT / DECOY INTERACTION
-      ↓
-TELEMETRY
-      ↓
-DATA PIPELINE
-      ↓
-STATE UPDATE
-      ↓
-AI FEEDBACK
-      ↓
-NEXT DECISION
-```
-
-Tóm tắt:
-
-```text
-Observe → Analyze → Decide → Route/Act → Adapt → Observe Again
-```
+<!-- [Xem video demo SSH thật](URL_VIDEO_DEMO) -->
+<!-- Mốc video: 00:00 Mở đầu · MM:SS Decoy · MM:SS Agent · MM:SS Ghim IP · MM:SS Cowrie -->

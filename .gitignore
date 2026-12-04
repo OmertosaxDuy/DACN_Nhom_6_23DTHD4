@@ -60,3 +60,6 @@ Thumbs.db
 
 # Docker local overrides
 docker-compose.override.yml
+
+# Host-only Agent telemetry and demo pin state
+/var/

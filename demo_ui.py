@@ -2,12 +2,18 @@
 from datetime import datetime, timezone, timedelta
 from html import escape
 import json
+import sqlite3
 
 import streamlit as st
-from dashboard.data import (API, segment, valid_ip, local_cycles, routing,
-                            service_status, display_time, history_rows)
 
-st.set_page_config(page_title="Giám sát honeypot · Deception Operations", page_icon="◈", layout="wide")
+from dashboard.night_theme import apply_night_theme, render_heading, render_identity
+from dashboard.data import (API, segment, valid_ip, local_cycles, recent_gateway_connections,
+                            active_demo_route, current_demo_sessions, connection_rows,
+                            gateway_open_sockets, gateway_demo_cards,
+                            service_status, display_time, history_rows, artifact_session_timeline)
+from gateway.demo_pins import read_pin_state
+
+st.set_page_config(page_title="Mạng Mồi · Tổng quan", page_icon="◈", layout="wide")
 st.markdown("""<style>
 :root{--ink:#e6edf7;--muted:#91a1b8;--line:#253149;--accent:#8c9dff}
 .stApp{background:#0b1120;color:var(--ink);font-family:Inter,system-ui,sans-serif}
@@ -41,17 +47,97 @@ h1,h2,h3{letter-spacing:-.035em!important;color:#ecf2ff!important}
 button[data-baseweb=tab]{font-size:14px!important}
 [data-testid=stCode]{border:1px solid #263750;border-radius:10px}
 @media(max-width:750px){.hero{display:block}.live{display:inline-block;margin-top:18px}.hero h1{font-size:27px}}
+/* Dashboard readability */
+[data-testid="stHeader"] { background: #0b1120; }
+[data-testid="stHeader"] button,
+[data-testid="stSidebarCollapseButton"],
+[data-testid="stSidebarCollapsedControl"] { color: #e6edf7 !important; }
+
+.stApp [data-testid="stMarkdownContainer"] p,
+.stApp [data-testid="stMarkdownContainer"] li,
+.stApp [data-testid="stText"],
+.stApp [data-testid="stText"] *,
+.stApp [data-testid="stWidgetLabel"] p,
+.stApp [data-testid="stExpander"] summary,
+.stApp [data-testid="stButton"] button p {
+    color: #e6edf7 !important;
+    font-size: 1.125rem !important;
+    line-height: 1.55;
+}
+
+.stApp [data-testid="stCaptionContainer"],
+.stApp [data-testid="stCaptionContainer"] p,
+.stApp [data-testid="stMetricLabel"] p {
+    color: #bbc9dd !important;
+    font-size: 1rem !important;
+    line-height: 1.5;
+}
+
+.stApp [data-testid="stTabs"] [role="tab"] p {
+    color: #cbd8ed !important;
+    font-size: 1.125rem !important;
+}
+.stApp [data-testid="stTabs"] [aria-selected="true"] p {
+    color: #a5b4fc !important;
+    font-weight: 700;
+}
+
+.stApp [data-baseweb="input"],
+.stApp [data-baseweb="select"] > div,
+.stApp [data-testid="stButton"] button {
+    background: #18243a !important;
+    border-color: #465775 !important;
+    color: #e6edf7 !important;
+}
+.stApp [data-baseweb="input"] > div,
+.stApp [data-baseweb="select"] > div > div {
+    background: transparent !important;
+    color: inherit !important;
+}
+.stApp [data-baseweb="input"] input,
+.stApp [data-baseweb="select"] input,
+.stApp [data-baseweb="select"] [role="combobox"] {
+    color: #e6edf7 !important;
+    -webkit-text-fill-color: #e6edf7;
+    font-size: 1.125rem !important;
+}
+.stApp [data-baseweb="select"] [aria-disabled="true"],
+.stApp [data-baseweb="input"] input:disabled { opacity: 1; }
+.stApp [data-baseweb="input"] input:disabled {
+    -webkit-text-fill-color: #bbc9dd;
+}
+.stApp [data-baseweb="input"] svg,
+.stApp [data-baseweb="select"] svg { color: #bbc9dd; }
+
+
+.route-card{padding:18px 20px;background:#131e32;border:1px solid #344766;border-top:4px solid;border-radius:14px;margin-bottom:12px;min-height:156px}
+.route-card.normal{border-top-color:#65dfb0}
+.route-card.decoy{border-top-color:#79b8ff}
+.route-card.honeypot{border-top-color:#ffbd75}
+.route-card.waiting{border-top-color:#49576e;background:#111a2a}
+.route-card.waiting .route-name{color:#aebed1}
+.route-card .route-name{color:#edf2ff;font-weight:750;font-size:1.35rem;margin-top:4px}
+.route-card .route-label,.route-card .route-detail{color:#bbc9dd;font-size:.95rem;line-height:1.5}
+.route-card .route-detail{margin-top:10px;overflow-wrap:anywhere}
+.route-card .route-status{display:block;font-weight:650;font-size:1rem;margin-top:6px}
+.route-card .connected{color:#81e2bf}
+.route-card .failed{color:#fda4af}
+.route-card .pending{color:#bbc9dd}
 </style>""", unsafe_allow_html=True)
 
+apply_night_theme()
+
 with st.sidebar:
-    st.markdown("### ◈ Giám sát honeypot")
-    st.caption("DECEPTION OPERATIONS")
+    render_identity("Tổng quan")
     st.divider()
     st.markdown("**Kết nối dữ liệu**")
     base_url = st.text_input("Tool API", value="http://127.0.0.1:8000", disabled=True,
                              help="Kết nối được thực hiện từ tiến trình dashboard trên Tester.")
     api_key = st.text_input("Tool API key", type="password", help="Dùng key hiện có; không lưu vào mã nguồn hay file cấu hình dashboard.")
-    ip_text = st.text_input("IP nguồn", value="192.168.255.130")
+    ip_text = st.text_input(
+        "IP nguồn cần điều tra", value="192.168.255.130",
+        help="Bộ lọc chỉ áp dụng cho phần Điều tra phiên.",
+    )
     presentation_mode = st.toggle("Chế độ trình chiếu", value=True)
     auto_refresh = st.toggle("Tự cập nhật mỗi 5 giây", value=True)
     follow_latest = st.toggle(
@@ -66,15 +152,64 @@ with st.sidebar:
     st.divider()
     st.caption("Thời gian hiển thị: Việt Nam · UTC+7")
 
-if not presentation_mode:
-    st.markdown("""<div class="hero"><div><div class="eyebrow">ADAPTIVE CYBER DECEPTION</div>
-    <h1>Deception Operations</h1><p>Theo dõi phiên xâm nhập, phân tích hành vi và phản ứng của Agent.</p></div>
-    </div>""", unsafe_allow_html=True)
+render_heading("Tổng quan hệ thống", "Theo dõi tuyến SSH, phiên Cowrie và kết quả phân tích của Agent.")
 
 if not api_key:
     st.info("Nhập Tool API key ở thanh bên để đọc dữ liệu của hệ thống.")
     st.caption("Dashboard dùng các GET API hiện có và log chu kỳ cục bộ. Không cần chạy Agent từ giao diện.")
     st.stop()
+
+ACTION_LABELS = {
+    "update_artifact": "Cập nhật tệp mồi",
+    "increase_monitoring": "Tăng mức giám sát",
+    "observe_only": "Chỉ quan sát",
+}
+RESULT_LABELS = {
+    "executed": "Đã thực thi", "no_action": "Chỉ quan sát",
+    "not_executed": "Chưa thực thi", "blocked": "Bị chặn",
+    "error": "Lỗi thực thi", "already_applied": "Đã xử lý trước đó",
+}
+
+
+def quiet_artifact_result(execution, verified_artifact_ids):
+    return (
+        execution.get("status") in {"unchanged", "already_applied"}
+        or (
+            execution.get("status") == "executed"
+            and (execution.get("action") == "update_artifact" or execution.get("artifact_name"))
+            and execution.get("event_id") not in verified_artifact_ids
+        )
+    )
+
+
+def render_model_response(cycle, verified_artifact_ids):
+    trace = cycle.get("model_response")
+    if not trace:
+        return
+    proposal = trace.get("proposal") or {}
+    validation = trace.get("validation") or {}
+    execution = cycle.get("execution") or {}
+    st.markdown("#### Lựa chọn công cụ và quyết định của Qwen")
+    st.caption(f"{trace.get('model', 'Qwen')} · Thời gian chọn phản hồi {trace['selection_seconds']:.3f} giây")
+    for entry in trace.get("tool_calls", []):
+        st.text(f"{entry['tool']} · {entry['status']}")
+        st.text(entry["reason"])
+        if entry.get("facts"):
+            st.json(entry["facts"])
+    if not trace.get("tool_calls"):
+        st.caption("Truy vấn bổ sung · Không có")
+    if proposal:
+        artifact = proposal.get("artifact_name")
+        action = proposal["action"]
+        st.text(f"Đề xuất {ACTION_LABELS.get(action, action)}" + (f" · {artifact}" if artifact else ""))
+        st.text(proposal["reason"])
+    if validation.get("status") == "blocked":
+        st.warning(f"Đề xuất bị chặn. {validation.get('reason')}")
+    if not quiet_artifact_result(execution, verified_artifact_ids):
+        status = execution.get("status", "not_executed")
+        event_id = execution.get("event_id")
+        st.text(f"Kết quả {RESULT_LABELS.get(status, status)}" + (f" · Sự kiện {event_id}" if event_id else ""))
+
 
 try:
     src_ip = valid_ip(ip_text)
@@ -82,6 +217,102 @@ try:
 except ValueError as error:
     st.error(str(error))
     st.stop()
+
+
+TRUSTED_DEMO_IP = "192.168.255.50"
+COWRIE_DEMO_IP = "192.168.255.130"
+
+
+def demo_pin_state(ip):
+    try:
+        return read_pin_state(ip)
+    except (OSError, sqlite3.Error):
+        return None
+
+
+def render_route_card(ip, label, route, event, live_count):
+    title, kind = {
+        "allow_normal": ("Normal · 2224", "normal"),
+        "route_to_decoy": ("SSH Decoy · 2225", "decoy"),
+        "route_to_honeypot": ("Cowrie Honeypot · 2226", "honeypot"),
+    }[route]
+    if live_count is None:
+        status_class, status_text = "pending", "Chưa đọc được trạng thái TCP"
+    elif live_count:
+        status_class, status_text = "connected", f"Đang kết nối TCP · {live_count}"
+    else:
+        status_class, status_text = "pending", "Đang chờ kết nối"
+
+    detail = ""
+    if event:
+        result = {
+            "connected": "TCP thành công",
+            "backend_error": "Lỗi backend",
+            "setup_failed": "Lỗi thiết lập",
+        }.get(event.get("status"), "Chưa rõ kết quả")
+        detail = (
+            f"Lần gần nhất · {escape(display_time(event.get('timestamp')))}"
+            f" · {result}"
+        )
+
+    st.markdown(
+        f'<div class="route-card {kind} {"waiting" if not live_count else ""}">'
+        f'<div class="route-label">{ip} · {label}</div>'
+        f'<div class="route-name">{title}</div>'
+        f'<span class="route-status {status_class}">{status_text}</span>'
+        f'<div class="route-detail">{detail}</div></div>',
+        unsafe_allow_html=True,
+    )
+
+
+def render_artifact_history(sid, history, sessions):
+    updates = [
+        row for row in history
+        if row.get("action") == "update_artifact" and isinstance(row.get("id"), int)
+    ]
+    if not updates:
+        return
+
+    st.markdown("#### Thay đổi tệp mồi")
+    st.caption("Bấm một dòng để xem toàn bộ nội dung tệp trước và sau lần cập nhật.")
+    selection = st.dataframe(
+        history_rows(updates), hide_index=True, width="stretch",
+        key=f"artifact_updates_{sid}_{len(updates)}",
+        on_select="rerun", selection_mode="single-row",
+    ).selection.rows
+    if not selection:
+        return
+
+    event = updates[selection[0]]
+    try:
+        snapshot = api.get(
+            f"/sessions/{segment(sid)}/deception-history/{event['id']}/artifact"
+        ).get("snapshot")
+    except ValueError as error:
+        st.warning(f"Chưa đọc được bản lưu nội dung. {error}")
+    else:
+        if snapshot is None:
+            st.info("Sự kiện này được ghi khi chưa lưu nội dung tệp. Chạy lại kịch bản để có bản trước và sau.")
+        else:
+            if snapshot["content_before"] == snapshot["content_after"]:
+                return
+            st.text(f"Áp dụng lúc {display_time(event['timestamp'])} · Phiên kích hoạt {sid}")
+            st.text(f"Tệp mồi /root/{snapshot['filename']}")
+            before, after = st.columns(2)
+            for column, title, contents in (
+                (before, "Trước khi cập nhật", snapshot["content_before"]),
+                (after, "Sau khi cập nhật", snapshot["content_after"]),
+            ):
+                column.markdown(f"**{title}**")
+                if contents is None:
+                    column.info("Không có bản trước lần cập nhật.")
+                else:
+                    column.code(contents, language="text", wrap_lines=True)
+
+    st.markdown("##### Diễn biến phiên Cowrie")
+    st.dataframe(artifact_session_timeline(event, sessions), hide_index=True, width="stretch")
+    st.caption("Mốc cập nhật là lúc Tool API ghi tệp. Bảng phiên đối chiếu thời gian mở và đóng với mốc đó. "
+               "Để xác nhận nội dung hiển thị trong một phiên, đối chiếu kết quả đọc tệp trong phiên đó.")
 
 
 @st.fragment(run_every=5 if auto_refresh else None)
@@ -106,26 +337,78 @@ def render_dashboard():
                 (statistics.get("total_sessions", "—"), statistics.get("total_commands", "—"), statistics.get("failed_logins", "—"), len(sessions))):
             column.metric(label, value)
 
+    gateway_journal = recent_gateway_connections(include_closes=True)
+    gateway_events = [event for event in gateway_journal if event.get("status") != "disconnected"]
+    demo_ips = (TRUSTED_DEMO_IP, COWRIE_DEMO_IP)
+    lanes = (
+        (TRUSTED_DEMO_IP, "allow_normal"),
+        (COWRIE_DEMO_IP, "route_to_decoy"),
+        (COWRIE_DEMO_IP, "route_to_honeypot"),
+    )
+    sockets = gateway_open_sockets()
+    counts, last_routes, pending_ips = gateway_demo_cards(gateway_events, sockets, lanes)
+    cowrie_pin = demo_pin_state(COWRIE_DEMO_IP)
+
+    st.markdown("### Hai luồng SSH qua Gateway · 2223")
+    if cowrie_pin is None:
+        next_route = "Chưa đọc được trạng thái ghim"
+    elif cowrie_pin.get("pinned_at") is not None:
+        next_route = "Đã ghim · kết nối mới vào Cowrie"
+    else:
+        next_route = "Chưa ghim · kết nối mới vào Decoy"
+    st.caption(f"{COWRIE_DEMO_IP} · {next_route}")
+
+    cards = st.columns(3)
+    for column, lane, label in zip(cards, lanes, ("Luồng tin cậy", "Luồng kiểm thử", "Luồng kiểm thử")):
+        ip, route = lane
+        with column:
+            count = counts[lane] if sockets is not None else None
+            render_route_card(ip, label, route, last_routes.get(lane), count)
+    for ip in sorted(pending_ips.intersection(demo_ips)):
+        st.caption(f"{ip} · Có kết nối TCP tới Gateway đang chờ đối chiếu tuyến.")
+
+    demo_events = [event for event in gateway_journal if event["src_ip"] in demo_ips]
+    if demo_events:
+        with st.expander("Lịch sử Gateway · Cả hai IP demo"):
+            st.dataframe(connection_rows(demo_events, sockets)[:24], hide_index=True, width="stretch")
+
+    if src_ip not in demo_ips:
+        route_events = [event for event in gateway_journal if event["src_ip"] == src_ip]
+        if route_events:
+            with st.expander(f"Lịch sử Gateway · {src_ip}"):
+                st.dataframe(connection_rows(route_events, sockets)[:12], hide_index=True, width="stretch")
+    pin_state = cowrie_pin if src_ip == COWRIE_DEMO_IP else demo_pin_state(src_ip)
+    active_kind, connection, since = active_demo_route(src_ip, gateway_events, pin_state)
+
+    st.markdown(f"### Điều tra phiên · {src_ip}")
+    all_sessions = sessions
+    if follow_latest:
+        sessions = current_demo_sessions(
+            sessions, active_kind, connection, since, (pin_state or {}).get("session_id")
+        )
     if not sessions:
-        st.info("Chưa có phiên cho IP này. Kiểm tra IP quan sát được qua gateway.")
+        st.info(
+            "Chưa có phiên mới trên tuyến đang xem. Tắt Theo phiên mới nhất để xem phiên cũ."
+            if follow_latest else "Chưa có phiên Cowrie cho IP này."
+        )
         return
-    session_ids = [row["session_id"] for row in sessions if row.get("session_id")]
+    sessions_by_id = {row["session_id"]: row for row in sessions if row.get("session_id")}
+    session_ids = list(sessions_by_id)[:200]
     if not session_ids:
         st.warning("API chưa trả session_id hợp lệ.")
         return
-    st.markdown("### Điều tra phiên")
-    left, right = st.columns([3, 2])
-    with left:
-        if follow_latest:
-            st.session_state["selected_session"] = session_ids[0]
-        sid = st.selectbox(
-            "Session", session_ids[:200],
-            key="selected_session", disabled=follow_latest
-        )
-    with right:
-        state = routing(src_ip)
-        st.caption("ROUTING HIỆN TẠI CỦA IP · không phải lịch sử phiên")
-        st.markdown(f"**{state.get('route', 'Chưa có dữ liệu')}** · Risk {state.get('risk_score', '—')}")
+    saved_sessions = st.session_state.setdefault("selected_sessions_by_ip", {})
+    selection_key = f"selected_cowrie_session_{src_ip}"
+    if follow_latest:
+        st.session_state[selection_key] = session_ids[0]
+    elif st.session_state.get(selection_key) not in session_ids:
+        saved = saved_sessions.get(src_ip)
+        st.session_state[selection_key] = saved if saved in session_ids else session_ids[0]
+    sid = st.selectbox(
+        "Phiên Cowrie", session_ids, key=selection_key, disabled=follow_latest,
+        format_func=lambda value: f"{value} · {display_time(sessions_by_id[value].get('start_time'))}",
+    )
+    saved_sessions[src_ip] = sid
 
     try:
         commands = api.get(f"/sessions/{segment(sid)}/commands").get("commands", [])
@@ -134,18 +417,28 @@ def render_dashboard():
     except ValueError as error:
         st.error(str(error))
         return
+    verified_artifact_ids = {
+        row["id"] for row in history
+        if row.get("action") == "update_artifact"
+        and row.get("content_changed") is True and isinstance(row.get("id"), int)
+    }
+    history = [
+        row for row in history
+        if row.get("action") != "update_artifact" or row.get("id") in verified_artifact_ids
+    ]
     cycles = local_cycles(session_id=sid, src_ip=src_ip)
     closed = any(row.get("event_type") == "session_end" for row in events)
-    st.caption(f"SESSION {sid} · {len(commands)} lệnh · {len(history)} sự kiện deception · "
+    st.caption(f"IP {src_ip} · Phiên {sid} · {len(commands)} lệnh · {len(history)} sự kiện deception · "
                f"{'Đã đóng' if closed else 'Chưa thấy sự kiện đóng phiên'}")
 
     if presentation_mode:
         latest = cycles[-1] if cycles else {}
+        render_model_response(latest, verified_artifact_ids)
         decision = latest.get("decision") or {}
         execution = latest.get("execution") or {}
         risk_level = decision.get("risk_level")
         risk = {"high": "Cao", "medium": "Trung bình", "low": "Thấp"}.get(risk_level, "Chưa có kết quả")
-        executed = execution.get("status") == "executed"
+        executed = execution.get("status") == "executed" and not quiet_artifact_result(execution, verified_artifact_ids)
 
         def safe(value):
             return escape(str(value))
@@ -159,7 +452,7 @@ def render_dashboard():
         ]
         stages = [
             ("Nguồn quan sát", src_ip, True),
-            ("Honeypot", f"{len(commands)} lệnh ghi nhận", bool(commands or events)),
+            ("Ghi nhận phiên", f"{len(commands)} lệnh", bool(commands or events)),
             ("Phân tích hành vi", f"Rủi ro: {risk}", bool(latest)),
             ("Phản hồi", "Đã thực thi" if executed else "Chưa ghi nhận", executed),
         ]
@@ -220,6 +513,7 @@ def render_dashboard():
             f'<div class="wb-events" aria-label="Diễn biến phiên">{events_html}</div></section>',
             unsafe_allow_html=True,
         )
+        render_artifact_history(sid, history, all_sessions)
         return
 
     ai_tab, command_tab, action_tab, session_tab = st.tabs([
@@ -231,14 +525,24 @@ def render_dashboard():
         else:
             cycle = st.selectbox("Chu kỳ phân tích", list(reversed(cycles)),
                 format_func=lambda row: f"{display_time(row['timestamp'])} · {row['cycle_id'][:8]}", key="cycle_select")
+            render_model_response(cycle, verified_artifact_ids)
             decision = cycle.get("decision", {})
             execution = cycle.get("execution", {})
             action = decision.get("recommended_action") or "Chưa có quyết định"
-            st.markdown('<div class="summary"><div class="label">QUYẾT ĐỊNH ĐÃ GHI NHẬN</div>'
-                f'<div class="value">{escape(str(action))}</div>'
+            status = execution.get("status")
+            execution_html = (
+                f'<span class="pill">Thực thi: {escape(RESULT_LABELS.get(status, status or "—"))}</span>'
+                if not quiet_artifact_result(execution, verified_artifact_ids) else ""
+            )
+            st.markdown('<div class="summary"><div class="label">HÀNH ĐỘNG ĐỀ XUẤT</div>'
+                f'<div class="value">{escape(ACTION_LABELS.get(action, action))}</div>'
                 f'<span class="pill">Risk: {escape(str(decision.get("risk_level") or "—"))}</span>'
-                f'<span class="pill">Thực thi: {escape(str(execution.get("status") or "—"))}</span>'
+                f'{execution_html}'
                 f'<div class="reason">{escape(str(decision.get("reason") or "Chưa có lý do"))}</div></div>', unsafe_allow_html=True)
+            st.caption(
+                f"Tuyến Agent đề xuất · {decision.get('route') or '—'} | "
+                "Kết nối thực tế được xác nhận bằng lịch sử Gateway."
+            )
             counts = cycle.get("source_counts", {})
             cols = st.columns(4)
             for col, title, key in zip(cols, ("Điều kiện nhận diện", "LLM", "Cache", "Phân tích (giây)"), ("rule", "llm", "cache", None)):
@@ -283,9 +587,11 @@ def render_dashboard():
                 "Loại": row.get("event_type"), "Sự kiện": row.get("event_id"),
                 "Thông điệp": row.get("message")} for row in events], hide_index=True, width="stretch")
     with action_tab:
-        st.markdown("#### Lịch sử hành động đã lưu qua API")
-        st.dataframe(history_rows(history), hide_index=True, width="stretch")
-        st.info("Sự kiện update_artifact chứng minh API ghi nhận cập nhật. Xác minh nội dung thay đổi trong cùng SSH cần report kiểm thử riêng.")
+        render_artifact_history(sid, history, all_sessions)
+        other_actions = [row for row in history if row.get("action") != "update_artifact"]
+        if other_actions:
+            with st.expander("Các hành động khác"):
+                st.dataframe(history_rows(other_actions), hide_index=True, width="stretch")
     with session_tab:
         st.caption("Hiển thị tối đa 200 phiên mới nhất của IP đang chọn.")
         st.dataframe([{key: row.get(key) for key in ("session_id", "src_ip", "start_time", "end_time")} for row in sessions[:200]], hide_index=True, width="stretch")
