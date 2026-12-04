@@ -24,7 +24,7 @@ Các mốc trên dùng giờ Việt Nam. Khi trích ảnh, giữ giờ và mã p
 
 1. **Mở đầu.** Mở Tổng quan và Điều phối IP. Cho thấy các dịch vụ sẵn sàng, ba tuyến và trạng thái IP trước lượt quay.
 2. **Phiên SSH đầu tiên.** Dùng tài khoản demo được cấp phép và mở phiên SSH qua Gateway. Cho thấy lệnh kiểm tra vô hại như `whoami` hoặc `hostname`. Trong Gateway, giữ IP, giờ, mã kết nối và tuyến Decoy trong cùng khung hình.
-3. **Phân tích và ghim.** Khi Agent ghi chu kỳ của lượt demo, chụp mã phiên, nguồn phân loại, điểm rủi ro và tuyến đề xuất. Chụp giờ ghim IP và phiên kích hoạt trên Điều phối IP hoặc journal.
+3. **Phân tích và ghim.** Khi Agent ghi chu kỳ của lượt demo, chụp mã phiên, nguồn phân loại, điểm rủi ro và tuyến đề xuất. Trong Điều phối IP, chọn IP nguồn để chụp bảng bằng chứng gồm mã kết nối Decoy, chu kỳ cùng phiên, giờ ghim và kết nối mới vào Cowrie. Nếu chưa có chu kỳ phù hợp, giữ nguyên trạng thái thiếu bằng chứng khi quay.
 4. **Phiên SSH tiếp theo.** Mở một kết nối mới từ cùng IP. Quay bản ghi Gateway vào Cowrie và bản ghi Cowrie của phiên mới, gồm đăng nhập thành công nếu xuất hiện trong log. Nếu chưa thấy mốc này, giữ trạng thái trên màn hình và ghi rõ phần còn thiếu.
 5. **Kết luận.** Đối chiếu hai mã kết nối Gateway, mã phiên kích hoạt, giờ ghim và kết quả thực thi. Nếu lượt đó chỉ quan sát, hiển thị rõ trạng thái `no_action`.
 

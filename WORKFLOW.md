@@ -31,7 +31,7 @@ flowchart LR
 ## Kiểm tra trước khi quay
 
 1. Trên Tester, kiểm tra hai dịch vụ và trạng thái lắng nghe của Gateway cùng các backend. Dùng cấu hình lab sẵn có cho SSH Normal và SSH Decoy. Với phiên bản mô phỏng khác, ghi rõ backend đã dùng.
-2. Mở **Tổng quan** và **Điều phối IP** theo [README](README.md). Kiểm tra Tool API, Ollama, và khả năng truy cập nhật ký Gateway. Nếu mở phiên mà chưa thấy phân tích, chờ chu kỳ mới và kiểm tra IP, thời gian, mã phiên đang chọn.
+2. Mở **Tổng quan** và **Điều phối IP** theo [README](README.md). Tổng quan hiển thị tiến độ do Realtime Agent ghi vào thư mục trạng thái cục bộ. Kiểm tra Tool API, Ollama, và khả năng truy cập nhật ký Gateway. Nếu mở phiên mà chưa thấy phân tích, chờ chu kỳ mới và kiểm tra IP, thời gian, mã phiên đang chọn.
 3. Chuẩn bị một người dùng SSH đã được cấp phép trong lab. Dùng một phiên mới cho mỗi mốc kết nối và một định danh ngắn, vô hại nếu cần đối chiếu hình ảnh.
 4. Chỉ công bố ảnh đã che thông tin bí mật, giá trị trong tệp mồi, địa chỉ có thể nhận diện và nội dung log không cần thiết. Dùng cùng ký hiệu IP trong các hình thuộc một lượt demo.
 

@@ -4,14 +4,13 @@ import hmac
 import os
 import sqlite3
 from datetime import datetime, timezone
-from html import escape
 
 import streamlit as st
 
 from dashboard.night_theme import apply_night_theme, render_heading, render_identity
 
 from dashboard.data import connection_rows, display_time, pin_route_evidence, recent_gateway_connections
-from dashboard.data import gateway_open_sockets
+from dashboard.data import gateway_open_sockets, local_cycles, pin_analysis_evidence
 from gateway.demo_pins import pinned_ips, reset_ip
 
 
@@ -65,14 +64,6 @@ def pin_time(timestamp):
     return display_time(datetime.fromtimestamp(timestamp, timezone.utc).isoformat())
 
 
-def step_card(kind, heading, first_line, second_line):
-    st.markdown(
-        f'<div class="pin-step {kind}"><b>{heading}</b>'
-        f'<span>{escape(first_line)}<br>{escape(second_line)}</span></div>',
-        unsafe_allow_html=True,
-    )
-
-
 @st.fragment(run_every=5 if auto_refresh else None)
 def render_pinned_ips():
     try:
@@ -105,25 +96,37 @@ def render_pinned_ips():
     events = recent_gateway_connections(selected, include_closes=True)
     decoy, honeypot = pin_route_evidence(selected, pin["pinned_at"], events)
     st.subheader(f"Bằng chứng chuyển tuyến · {selected}")
-    st.caption("Các mốc được tìm trong log Gateway gần đây của IP đang xem. Giờ hiển thị theo Việt Nam.")
-    first, middle, last = st.columns(3)
-    with first:
-        step_card("decoy", "SSH Decoy · 2225",
-                  "Kết nối trước khi ghim" if decoy else "Chưa thấy trong log gần đây",
-                  display_time(decoy["timestamp"]) if decoy else "—")
-    with middle:
-        score = f"Điểm rủi ro {pin['risk_score']}" if pin["risk_score"] is not None else "Ghim kiểm thử"
-        step_card("agent", "Ghi nhận ghim IP", f"Phiên {pin['session_id']}",
-                  f"{score} · {pin_time(pin['pinned_at'])}")
-    with last:
-        step_card("honeypot", "Cowrie Honeypot · 2226",
-                  "Kết nối mới đã vào Honeypot" if honeypot else "Chưa thấy kết nối sau khi ghim",
-                  display_time(honeypot["timestamp"]) if honeypot else "—")
-
-    if honeypot is None:
-        st.info("Gateway chưa ghi nhận kết nối mới vào Cowrie sau thời điểm ghim.")
-    elif honeypot.get("connection_id"):
-        st.caption(f"Mã kết nối Gateway vào Cowrie · {honeypot['connection_id']}")
+    cycle = pin_analysis_evidence(
+        pin, decoy, local_cycles(session_id=pin["session_id"], src_ip=selected)
+    )
+    st.dataframe([
+        {
+            "Mốc": "Kết nối vào Decoy",
+            "Giờ (VN)": display_time(decoy["timestamp"]) if decoy else "—",
+            "Mã đối chiếu": (decoy.get("connection_id") or "—") if decoy else "—",
+            "Bằng chứng": "Gateway xác nhận TCP" if decoy else "Chưa thấy trong lịch sử gần đây",
+        },
+        {
+            "Mốc": "Agent phân tích",
+            "Giờ (VN)": display_time(cycle["timestamp"]) if cycle else "—",
+            "Mã đối chiếu": (cycle.get("cycle_id") or "—") if cycle else "—",
+            "Bằng chứng": f"Chu kỳ cùng phiên {pin['session_id']}" if cycle else "Chưa thấy chu kỳ phù hợp trước giờ ghim",
+        },
+        {
+            "Mốc": "Ghim IP",
+            "Giờ (VN)": pin_time(pin["pinned_at"]),
+            "Mã đối chiếu": pin["session_id"],
+            "Bằng chứng": f"Điểm rủi ro {pin['risk_score']}" if pin["risk_score"] is not None else "Ghim kiểm thử",
+        },
+        {
+            "Mốc": "Kết nối mới vào Cowrie",
+            "Giờ (VN)": display_time(honeypot["timestamp"]) if honeypot else "—",
+            "Mã đối chiếu": (honeypot.get("connection_id") or "—") if honeypot else "—",
+            "Bằng chứng": "Gateway xác nhận TCP" if honeypot else "Đang chờ bằng chứng sau giờ ghim",
+        },
+    ], hide_index=True, width="stretch")
+    st.caption("Mốc Agent được đối chiếu theo IP, phiên kích hoạt và thời gian. "
+               "Đối chiếu xác thực SSH trong nhật ký Cowrie của phiên mới.")
 
     if events:
         with st.expander(f"Lịch sử Gateway · {selected}"):

@@ -11,6 +11,8 @@ from dashboard.data import (API, segment, valid_ip, local_cycles, recent_gateway
                             active_demo_route, current_demo_sessions, connection_rows,
                             gateway_open_sockets, gateway_demo_cards,
                             service_status, display_time, history_rows, artifact_session_timeline)
+from dashboard.data import ROUTE_LABELS, event_timestamp
+from dashboard.progress import read_progress
 from gateway.demo_pins import read_pin_state
 
 st.set_page_config(page_title="Mạng Mồi · Tổng quan", page_icon="◈", layout="wide")
@@ -171,6 +173,70 @@ RESULT_LABELS = {
 }
 
 
+BEHAVIOR_LABELS = {
+    "database_discovery": "Dò tìm cấu hình cơ sở dữ liệu",
+    "cloud_discovery": "Dò tìm thông tin cloud",
+    "credential_discovery": "Dò tìm thông tin xác thực",
+    "system_discovery": "Khảo sát hệ thống",
+    "account_discovery": "Khảo sát tài khoản",
+    "network_discovery": "Khảo sát mạng",
+    "file_discovery": "Tìm kiếm tệp",
+    "file_write": "Ghi tệp",
+    "download_attempt": "Yêu cầu tải tệp",
+    "execution": "Dấu hiệu thực thi",
+    "outbound_transfer_attempt": "Yêu cầu chuyển dữ liệu ra ngoài",
+}
+RISK_LABELS = {"high": "Cao", "medium": "Trung bình", "low": "Thấp"}
+
+
+def render_analysis_progress(src_ip, sessions):
+    progress = read_progress(src_ip)
+    if progress is None:
+        empty = "Chờ dữ liệu" if not sessions else "Chưa có trạng thái chạy được ghi nhận"
+        st.caption(f"Tiến độ Agent · {empty}")
+        return
+    status = progress["status"]
+    started_at = event_timestamp(progress.get("started_at"))
+    updated_at = event_timestamp(progress.get("updated_at"))
+    now = datetime.now(timezone.utc).timestamp()
+    age = max(0, int(now - started_at)) if started_at is not None else None
+    session_id = progress.get("session_id") or "—"
+    if status == "running":
+        if updated_at is not None and now - updated_at > 600:
+            st.warning(f"Agent · Chưa cập nhật trạng thái phân tích · Phiên {session_id}")
+        else:
+            elapsed = f" · {age} giây" if age is not None else ""
+            st.info(f"Agent · Đang phân tích · Phiên {session_id}{elapsed}")
+    elif status == "error":
+        st.warning(f"Agent · Lượt phân tích gặp lỗi · Phiên {session_id}")
+    else:
+        st.caption(f"Agent · Đã phân tích · Phiên {session_id}")
+
+
+def render_decision_summary(cycle, verified_artifact_ids):
+    decision = cycle.get("decision") or {}
+    execution = cycle.get("execution") or {}
+    risk = RISK_LABELS.get(decision.get("risk_level"), "—")
+    score = decision.get("risk_score")
+    proposal = ACTION_LABELS.get(decision.get("recommended_action"), "Chưa có đề xuất")
+    route = ROUTE_LABELS.get(decision.get("route"), "Chưa ghi nhận")
+    status = RESULT_LABELS.get(execution.get("status"), "Chưa ghi nhận")
+    if quiet_artifact_result(execution, verified_artifact_ids):
+        status = "Chưa có bản ghi đổi nội dung mồi"
+    evidence = list(dict.fromkeys(
+        BEHAVIOR_LABELS.get(label, label) for label in (decision.get("evidence") or [])
+        if isinstance(label, str)
+    ))
+    st.markdown("#### Kết quả Agent")
+    st.caption(f"Rủi ro · {risk} · {score if score is not None else '—'} | Tuyến dự kiến · {route}")
+    st.caption(f"Đề xuất · {proposal} | Thực thi · {status}")
+    if evidence:
+        st.write("Tín hiệu quyết định · " + ", ".join(evidence))
+    if decision.get("reason"):
+        with st.expander("Lý do gốc trong log"):
+            st.text(str(decision["reason"]))
+
+
 def quiet_artifact_result(execution, verified_artifact_ids):
     return (
         execution.get("status") in {"unchanged", "already_applied"}
@@ -325,6 +391,8 @@ def render_dashboard():
         st.error(str(error) + ". Kiểm tra API key và địa chỉ API.")
         return
 
+    render_analysis_progress(src_ip, sessions)
+
     # Local service/log data are meaningful only for this Tester project.
     st.caption(f"API: {'OK' if health.get('status') == 'ok' else 'chưa rõ'} · "
                f"Agent nền (local): {service_status('cyber-realtime-agent.service')} · "
@@ -434,6 +502,8 @@ def render_dashboard():
     if presentation_mode:
         latest = cycles[-1] if cycles else {}
         render_model_response(latest, verified_artifact_ids)
+        if latest:
+            render_decision_summary(latest, verified_artifact_ids)
         decision = latest.get("decision") or {}
         execution = latest.get("execution") or {}
         risk_level = decision.get("risk_level")
@@ -526,23 +596,7 @@ def render_dashboard():
             cycle = st.selectbox("Chu kỳ phân tích", list(reversed(cycles)),
                 format_func=lambda row: f"{display_time(row['timestamp'])} · {row['cycle_id'][:8]}", key="cycle_select")
             render_model_response(cycle, verified_artifact_ids)
-            decision = cycle.get("decision", {})
-            execution = cycle.get("execution", {})
-            action = decision.get("recommended_action") or "Chưa có quyết định"
-            status = execution.get("status")
-            execution_html = (
-                f'<span class="pill">Thực thi: {escape(RESULT_LABELS.get(status, status or "—"))}</span>'
-                if not quiet_artifact_result(execution, verified_artifact_ids) else ""
-            )
-            st.markdown('<div class="summary"><div class="label">HÀNH ĐỘNG ĐỀ XUẤT</div>'
-                f'<div class="value">{escape(ACTION_LABELS.get(action, action))}</div>'
-                f'<span class="pill">Risk: {escape(str(decision.get("risk_level") or "—"))}</span>'
-                f'{execution_html}'
-                f'<div class="reason">{escape(str(decision.get("reason") or "Chưa có lý do"))}</div></div>', unsafe_allow_html=True)
-            st.caption(
-                f"Tuyến Agent đề xuất · {decision.get('route') or '—'} | "
-                "Kết nối thực tế được xác nhận bằng lịch sử Gateway."
-            )
+            render_decision_summary(cycle, verified_artifact_ids)
             counts = cycle.get("source_counts", {})
             cols = st.columns(4)
             for col, title, key in zip(cols, ("Điều kiện nhận diện", "LLM", "Cache", "Phân tích (giây)"), ("rule", "llm", "cache", None)):

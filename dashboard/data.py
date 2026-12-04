@@ -233,22 +233,35 @@ def current_demo_sessions(sessions, kind, connection, since, pin_session_id):
 def pin_route_evidence(src_ip, pinned_at, events):
     """Find Decoy before and a successful pinned Honeypot connection after."""
     decoy = honeypot = None
+    decoy_time = float("-inf")
+    honeypot_time = float("inf")
     for event in events:
         if event["src_ip"] != src_ip or event.get("status") != "connected":
             continue
         when = event_timestamp(event.get("timestamp"))
         if when is None:
             continue
-        if event["route"] == "route_to_decoy" and when <= pinned_at and decoy is None:
-            decoy = event
-        if (
-            event["route"] == "route_to_honeypot" and event.get("reason") == "agent_pin"
-            and when >= pinned_at and honeypot is None
-        ):
-            honeypot = event
-        if decoy and honeypot:
-            break
+        if event["route"] == "route_to_decoy" and decoy_time < when <= pinned_at:
+            decoy, decoy_time = event, when
+        elif (event["route"] == "route_to_honeypot" and event.get("reason") == "agent_pin"
+              and pinned_at <= when < honeypot_time):
+            honeypot, honeypot_time = event, when
     return decoy, honeypot
+
+
+def pin_analysis_evidence(pin, decoy, cycles):
+    """Choose the last cycle for the pinned session in the observed time window."""
+    first = event_timestamp(decoy.get("timestamp")) if decoy else None
+    candidates = []
+    for cycle in cycles:
+        if cycle.get("session_id") != pin["session_id"] or cycle.get("src_ip") != pin["src_ip"]:
+            continue
+        when = event_timestamp(cycle.get("timestamp"))
+        if when is None or when > pin["pinned_at"] or (first is not None and when < first):
+            continue
+        if (cycle.get("decision") or {}).get("route") == "route_to_honeypot":
+            candidates.append((when, cycle))
+    return max(candidates, key=lambda item: item[0])[1] if candidates else None
 
 
 def connection_rows(events, sockets):
