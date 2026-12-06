@@ -3,6 +3,9 @@ import requests
 import traceback
 import hashlib
 import json
+import os
+import sys
+from ipaddress import ip_address
 from agent.test_hybrid_agent import (
     TOOL_API_BASE_URL,
     HEADERS,
@@ -20,7 +23,6 @@ from gateway.routing_state import (
 )
 
 ATTACKER_IP = "192.168.255.130"
-COWRIE_SOURCE_IP = "172.18.0.1"
 POLL_INTERVAL = 2
 
 
@@ -167,16 +169,17 @@ def get_last_event_signature(
 
 
 def main():
+    raw_source = os.getenv("DACN_AGENT_SOURCE_IP", ATTACKER_IP)
+    try:
+        src_ip = str(ip_address(raw_source.strip()))
+    except ValueError:
+        raise SystemExit("DACN_AGENT_SOURCE_IP must be a valid IP address") from None
+
     print("=" * 70)
     print(
         "Adaptive Cyber Deception - Realtime Session Watcher"
     )
-    print(
-         f"Attacker identity: {ATTACKER_IP}"
-    )
-    print(
-        f"Cowrie observed source: {COWRIE_SOURCE_IP}"
-    )
+    print(f"Watching Cowrie telemetry for source IP: {src_ip}")
     print(
         f"Polling interval: {POLL_INTERVAL}s"
     )
@@ -192,6 +195,7 @@ def main():
     active_run_session_id = None
     processed_command_signatures = {}
     first_poll = True
+    waiting_for_session = False
 
     cycle_retry_counts = {}
     cycle_retry_after = {}
@@ -220,16 +224,17 @@ def main():
         cycle_key = None
         try:
             latest_session = get_latest_session(
-                 ATTACKER_IP
+                 src_ip
             )
 
             if latest_session is None:
-                print(
-                    "[WAIT] No attacker session"
-                )
+                if not waiting_for_session:
+                    print(f"[WAIT] No Cowrie session in Tool API for src_ip={src_ip}")
+                    waiting_for_session = True
                 time.sleep(POLL_INTERVAL)
                 continue
 
+            waiting_for_session = False
             session_id = latest_session.get(
                 "session_id"
             )
@@ -241,7 +246,7 @@ def main():
                 print()
                 print(
                     f"[SESSION] Watching new session: "
-                    f"{session_id}"
+                    f"{session_id} src_ip={src_ip}"
                 )
 
             # Luôn đọc telemetry của session đang theo dõi
@@ -355,7 +360,7 @@ def main():
                   )
 
                   agent_result = run_agent_cycle(
-                    ATTACKER_IP,
+                    src_ip,
                     preferred_session_id=session_id,
                   )
                   if not isinstance(agent_result, dict):
@@ -384,7 +389,7 @@ def main():
 
                 else:
                     observation = build_observation(
-                        ATTACKER_IP,
+                        src_ip,
                         preferred_session_id=session_id,
                     )
 
@@ -402,7 +407,7 @@ def main():
                     route = routing.route
 
                 update_routing_state(
-                     src_ip=ATTACKER_IP,
+                     src_ip=src_ip,
                      session_id=session_id,
                      risk_score=risk_score,
                      risk_level=risk_level,
@@ -445,7 +450,7 @@ def main():
  
                 print(
                     f"[ROUTING STATE] "
-                    f"src_ip={ATTACKER_IP} "
+                    f"src_ip={src_ip} "
                     f"session={session_id} "
                     f"score={risk_score} "
                     f"level={risk_level} "
@@ -562,4 +567,5 @@ def main():
               time.sleep(POLL_INTERVAL)
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(line_buffering=True)
     main()

@@ -133,6 +133,8 @@ Gateway SSH lắng nghe trên cổng `2223` và có hai tuyến:
 
 Thiết lập danh sách IP trong môi trường của `cyber-gateway.service`. Danh sách trống đưa mọi kết nối vào Cowrie. Agent tiếp tục phân tích telemetry và chọn hành động thích ứng trong Cowrie. Dashboard hiển thị backend thực tế từ log Gateway.
 
+**IP nguồn được Agent theo dõi.** `cyber-realtime-agent.service` đọc biến môi trường `DACN_AGENT_SOURCE_IP`, mặc định là `192.168.255.130`. Nếu lab dùng IP khác, đặt biến này trong cấu hình systemd của Agent và dùng đúng IP mà Dashboard/Tool API ghi cho phiên Cowrie. Sau khi cập nhật cấu hình, khởi động lại Agent và kiểm tra dòng `Watching Cowrie telemetry for source IP`. Thử một phiên mới để đối chiếu `[SESSION]`, `[TELEMETRY]` và `[TRIGGER]`. Khi khởi động, Agent có thể lấy phiên đã đóng gần nhất làm mốc và chờ phiên mới.
+
 ---
 
 ## Adaptive Logic
