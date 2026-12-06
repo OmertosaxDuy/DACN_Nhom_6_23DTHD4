@@ -404,6 +404,7 @@ def update_artifact(request: UpdateArtifactRequest):
             }
 
         filename = ARTIFACTS[request.artifact_name]
+        HONEYFS_ROOT.mkdir(parents=True, exist_ok=True)
         file_path = HONEYFS_ROOT / filename
 
         file_path.write_text(
