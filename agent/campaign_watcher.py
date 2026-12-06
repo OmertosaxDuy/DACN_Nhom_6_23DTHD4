@@ -87,7 +87,7 @@ def main():
 
     def campaign_cycle(src_ip, preferred_session_id=None):
         require(preferred_session_id == session_id, "Different campaign cycle blocked")
-        result = original_cycle(src_ip, preferred_session_id=session_id)
+        result = original_cycle(src_ip, preferred_session_id=session_id, update_all_artifacts=False)
         return drain_pending_artifacts(agent, result, src_ip, session_id)
 
     agent.EXECUTE_ACTIONS = args.execute
