@@ -20,7 +20,6 @@ from agent.decision_agent import DecisionAgent
 from agent.action_agent import ActionAgent
 from agent.model_response import ARTIFACT_BEHAVIORS, choose_honeypot_response
 from agent.routing_policy import decide_route
-from agent.routing_policy import should_pin_to_honeypot
 from pathlib import Path
 from dotenv import dotenv_values
 # =========================
@@ -998,6 +997,7 @@ def prepare_artifact_adaptation(
             "artifact": artifact,
             "behavior": behavior,
             "last_index": relevant[-1][0],
+            "has_suspicious_evidence": any(item["suspicious"] is True for _, item in relevant),
             "evidence": evidence,
             "fingerprint": fingerprint,
             "state": state,
@@ -1011,6 +1011,7 @@ def prepare_artifact_adaptation(
         item["artifact"]: {
             "fingerprint": item["fingerprint"],
             "adaptation_evidence_v2": item["evidence"],
+            "has_suspicious_evidence": item["has_suspicious_evidence"],
             **item["state"],
         }
         for item in candidates
@@ -1353,14 +1354,8 @@ def decide_model_response(src_ip, observation, analysis):
             for row in analysis["command_analysis"][-12:]
         ],
     }
-    suspicious_behaviors = {
-        behavior
-        for item in analysis["command_analysis"]
-        if item["suspicious"] is True
-        for behavior in item["behaviors"]
-    }
     automatic_artifact = next(
-        (name for name, behavior in eligible.items() if behavior in suspicious_behaviors),
+        (name for name in eligible if candidates[name]["has_suspicious_evidence"]),
         None,
     )
     if automatic_artifact:
@@ -1446,6 +1441,7 @@ def execute_artifact_cycle(actor, decision, src_ip, session_id, observation):
         if name != first
         and name in candidates
         and not candidates[name]["same_evidence_already_adapted"]
+        and candidates[name]["has_suspicious_evidence"]
     )
 
     results = []
@@ -1817,10 +1813,7 @@ def run_agent_cycle(
         )
         try:
             if (update_all_artifacts and latest_session_id
-                    and decision["recommended_action"] == "update_artifact"
-                    and should_pin_to_honeypot(
-                        decision["route"], decision["routing_risk_level"], analysis["command_analysis"],
-                    )):
+                    and decision["recommended_action"] == "update_artifact"):
                 action_result = execute_artifact_cycle(actor, decision, src_ip, latest_session_id, observation)
             else:
                 action_result = actor.act(

@@ -260,7 +260,7 @@ Credential / backup behavior
 → prefer backup_credentials
 ```
 
-Đề xuất của LLM chỉ chọn một `artifact_name`. Khi một lệnh được đánh dấu nghi vấn và hành vi khớp với một tệp mồi đủ điều kiện có bằng chứng chưa áp dụng, Agent chọn cập nhật tệp đó mà không cần đề xuất hành động của LLM. Bước này áp dụng cả ở mức rủi ro trung bình. Khi phiên đủ điều kiện ghim IP, quyết định cuối là `update_artifact` và chế độ thực thi được bật, Agent có thể cập nhật thêm các tệp mồi có bằng chứng phù hợp chưa được áp dụng trong phiên. Python tạo nội dung từ mẫu có sẵn và sinh giá trị mồi ngẫu nhiên cho từng lần tạo nội dung.
+Agent xét riêng bằng chứng cho `backup_credentials`, `db_config` và `cloud_keys`. Khi một tệp có bằng chứng nghi vấn chưa được áp dụng, Agent có thể tự chọn cập nhật tệp đó, kể cả ở mức rủi ro trung bình hoặc khi chế độ giám sát chưa bật. Trong một chu kỳ, Agent thực thi cập nhật từng tệp đủ điều kiện khi chế độ thực thi được bật. Nếu chỉ có bằng chứng phù hợp cho một tệp, danh sách tự động cập nhật chỉ gồm tệp đó. Python tạo nội dung từ mẫu có sẵn và sinh giá trị mồi ngẫu nhiên cho từng lần tạo nội dung.
 
 Xem [luồng cập nhật](WORKFLOW.md#193-cập-nhật-tệp-mồi) và [cách đối chiếu kết quả trên dashboard](DEMO.md#151-đối-chiếu-kết-quả-nhiều-tệp-trên-dashboard).
 
