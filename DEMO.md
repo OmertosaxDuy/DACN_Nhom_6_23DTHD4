@@ -384,7 +384,19 @@ Dùng một phiên kiểm thử của Cowrie có telemetry ghi nhận tương t�
 
 **Ảnh minh chứng nội dung.** Chụp bảng lịch sử cập nhật cùng phần nội dung trước và sau của tệp đang chọn. Giữ lại mã sự kiện để đối chiếu với ảnh chu kỳ.
 
-<!-- Chèn ảnh Deception timeline và nội dung tệp trước/sau tại đây. -->
+Ba ảnh dưới đây ghi lại cùng phiên Cowrie `02320b6607ab`. Lịch sử hiển thị ba sự kiện cập nhật lúc `19:11:09` (giờ Việt Nam). Mỗi ảnh chọn một tệp khác nhau để đối chiếu trường đã đổi.
+
+**`backup_credentials`.**
+
+![Nội dung backup_credentials trước và sau khi cập nhật trong Deception timeline](docs/images/demo/backup-credentials-before-after.webp)
+
+**`db_config`.**
+
+![Nội dung db_config trước và sau khi cập nhật trong Deception timeline](docs/images/demo/db-config-before-after.webp)
+
+**`cloud_keys`.**
+
+![Nội dung cloud_keys trước và sau khi cập nhật trong Deception timeline](docs/images/demo/cloud-keys-before-after.webp)
 
 ---
 
