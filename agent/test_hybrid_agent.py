@@ -27,22 +27,23 @@ from dotenv import dotenv_values
 # Configuration
 # =========================
 console = Console()
-TOOL_API_BASE_URL = "http://localhost:8000"
-API_KEY = (
-    os.environ.get("TOOL_API_KEY")
-    or dotenv_values(
-        Path(__file__).resolve().parent.parent / ".env"
-    ).get("TOOL_API_KEY")
-)
+project_env = dotenv_values(Path(__file__).resolve().parent.parent / ".env")
+
+
+def agent_setting(name: str, default: str = "") -> str:
+    return os.environ.get(name) or project_env.get(name) or default
+
+
+TOOL_API_BASE_URL = agent_setting("TOOL_API_BASE_URL", "http://localhost:8000").rstrip("/")
+API_KEY = agent_setting("TOOL_API_KEY")
 
 if not API_KEY:
     raise RuntimeError(
         "TOOL_API_KEY is missing or empty in environment and .env"
     )
 
-MODEL_NAME = "qwen3:1.7b"
-
-OLLAMA_HOST = "http://192.168.255.1:11434"
+MODEL_NAME = agent_setting("OLLAMA_MODEL", "qwen3:1.7b")
+OLLAMA_HOST = agent_setting("OLLAMA_HOST", "http://192.168.255.1:11434")
 
 ollama_client = Client(
     host=OLLAMA_HOST

@@ -280,6 +280,12 @@ Xem [luồng cập nhật](WORKFLOW.md#193-cập-nhật-tệp-mồi) và [cách 
 
 ---
 
+## Cấu hình Agent trên máy lab khác
+
+Trong môi trường ảo Python dùng bởi `cyber-realtime-agent.service`, cài các thư viện bằng `python -m pip install -r agent/requirements.txt`.
+
+Dùng `.env.example` làm mẫu nếu chưa có `.env`. Đặt `TOOL_API_BASE_URL` theo địa chỉ Tool API mà Agent có thể truy cập, `OLLAMA_HOST` theo máy chạy Ollama, và `OLLAMA_MODEL` theo tên model đã tải. `TOOL_API_KEY` phải khớp với Tool API. Biến môi trường của service được ưu tiên trước giá trị trong `.env`. Khởi động lại service sau khi đổi cấu hình.
+
 ## Documentation
 
 - [System & AI Agent Workflow](WORKFLOW.md)
