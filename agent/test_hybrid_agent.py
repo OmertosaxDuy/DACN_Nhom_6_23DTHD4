@@ -1353,36 +1353,48 @@ def decide_model_response(src_ip, observation, analysis):
             for row in analysis["command_analysis"][-12:]
         ],
     }
-    trace = choose_honeypot_response(ollama_client, MODEL_NAME, context, {
-        "check_bruteforce": partial(summarize_authentication_evidence, src_ip),
-        "get_decoy_activity": partial(
-            summarize_decoy_evidence, src_ip, observation["collection_limits"]["decoy_events"],
-        ),
-    })
-    for call in trace["tool_calls"]:
-        if call["status"] == "completed":
-            observation["derived_facts"].update(call["facts"])
-            facts.update(call["facts"])
+    suspicious_behaviors = {
+        behavior
+        for item in analysis["command_analysis"]
+        if item["suspicious"] is True
+        for behavior in item["behaviors"]
+    }
+    automatic_artifact = next(
+        (name for name, behavior in eligible.items() if behavior in suspicious_behaviors),
+        None,
+    )
+    if automatic_artifact:
+        reason = f"Phiên có bằng chứng nghi vấn chưa áp dụng cho tệp mồi {automatic_artifact}."
+        trace = {
+            "model": MODEL_NAME,
+            "tool_calls": [],
+            "proposal": None,
+            "selection_seconds": 0.0,
+            "policy_reason": reason,
+        }
+        action = "update_artifact"
+        artifact = automatic_artifact
+    else:
+        trace = choose_honeypot_response(ollama_client, MODEL_NAME, context, {
+            "check_bruteforce": partial(summarize_authentication_evidence, src_ip),
+            "get_decoy_activity": partial(
+                summarize_decoy_evidence, src_ip, observation["collection_limits"]["decoy_events"],
+            ),
+        })
+        for call in trace["tool_calls"]:
+            if call["status"] == "completed":
+                observation["derived_facts"].update(call["facts"])
+                facts.update(call["facts"])
+
+        proposal = trace["proposal"] or {}
+        action = proposal.get("action", "observe_only")
+        artifact = proposal.get("artifact_name")
+        reason = trace.get("policy_reason") or proposal.get("reason") or "No usable model proposal"
 
     routing = decide_route(facts)
-    proposal = trace["proposal"] or {}
-    action = proposal.get("action", "observe_only")
-    artifact = proposal.get("artifact_name")
     evidence = analysis.get("evidence") or ["Cowrie session telemetry"]
-    reason = trace.get("policy_reason") or proposal.get("reason") or "No usable model proposal"
-    use_pin_policy = (
-        bool(eligible)
-        and should_pin_to_honeypot(routing.route, routing.risk_level, analysis["command_analysis"])
-        and (action != "update_artifact" or artifact not in eligible)
-    )
-    if use_pin_policy:
-        action = "update_artifact"
-        artifact = next(iter(eligible))
-        reason = f"Phiên đủ điều kiện ghim IP có bằng chứng chưa áp dụng cho tệp mồi {artifact}."
-        trace["pin_policy_reason"] = reason
-
     rejected = None
-    if not use_pin_policy and not proposal and not trace.get("policy_reason"):
+    if not trace["proposal"] and not trace.get("policy_reason"):
         rejected = "Model or evidence lookup failed"
     elif action == "update_artifact" and artifact not in eligible:
         rejected = "Artifact lacks eligible evidence, session context, or was already applied"
