@@ -442,7 +442,7 @@ def render_artifact_history(sid, history, sessions):
         st.warning(f"Chưa đọc được bản lưu nội dung. {error}")
     else:
         if snapshot is None:
-            st.info("Sự kiện này có lịch sử cập nhật nhưng không có bản lưu nội dung trước và sau.")
+            st.info("Sự kiện này được ghi khi chưa lưu nội dung tệp. Chạy lại kịch bản để có bản trước và sau.")
         else:
             if snapshot["content_before"] == snapshot["content_after"]:
                 return
@@ -569,7 +569,7 @@ def render_dashboard():
     }
     history = [
         row for row in history
-        if row.get("action") != "update_artifact" or row.get("content_changed") is not False
+        if row.get("action") != "update_artifact" or row.get("id") in verified_artifact_ids
     ]
     cycles = local_cycles(session_id=sid, src_ip=src_ip)
     closed = any(row.get("event_type") == "session_end" for row in events)

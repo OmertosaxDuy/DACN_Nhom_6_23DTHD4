@@ -222,25 +222,18 @@ def active_demo_route(src_ip, events, pin_state):
     return kind, None, since
 
 
-def current_demo_sessions(sessions, kind, connection, since, pin_session_id, progress=None):
+def current_demo_sessions(sessions, kind, connection, since, pin_session_id):
+    if kind not in ("decoy", "honeypot") or not connection:
+        return []
     recent = []
-    if kind in ("decoy", "honeypot") and connection:
-        for session in sessions:
-            if kind == "honeypot" and session.get("session_id") == pin_session_id:
+    for session in sessions:
+        if kind == "honeypot" and session.get("session_id") == pin_session_id:
+            continue
+        if since is not None:
+            when = event_timestamp(session.get("start_time"))
+            if when is None or when < since:
                 continue
-            if since is not None:
-                when = event_timestamp(session.get("start_time"))
-                if when is None or when < since:
-                    continue
-            recent.append(session)
-
-    if progress and progress.get("session_id") and (progress.get("status") == "running" or not recent):
-        analysis_session = next(
-            (session for session in sessions if session.get("session_id") == progress["session_id"]),
-            None,
-        )
-        if analysis_session is not None:
-            return [analysis_session]
+        recent.append(session)
     return recent
 
 
@@ -323,8 +316,8 @@ def connection_rows(events, sockets):
             "Lý do": {
                 "source_ip_trusted": "IP tin cậy",
                 "source_ip_not_trusted": "IP ngoài danh sách tin cậy",
-                "agent_pin": "IP đã bật chuyển hướng sang Cowrie",
-                "pin_state_unavailable": "Không đọc được trạng thái chuyển hướng",
+                "agent_pin": "IP đang được ghim",
+                "pin_state_unavailable": "Không đọc được trạng thái ghim",
             }.get(event.get("reason"), event.get("reason") or "—"),
         })
     return rows
