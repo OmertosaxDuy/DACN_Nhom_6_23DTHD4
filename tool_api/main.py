@@ -1,8 +1,10 @@
 import os
+import stat
 
 from datetime import datetime, timezone
 from pydantic import BaseModel, Field
 from pathlib import Path
+from threading import Lock
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
@@ -22,6 +24,7 @@ from database import (
     get_recent_activity,
     save_deception_event,
     get_deception_history,
+    get_artifact_snapshot,
     get_recent_decoy_events,
     get_decoy_events_by_ip,
     get_decoy_statistics,
@@ -147,6 +150,20 @@ ARTIFACTS = {
     "db_config": "db_config.txt",
     "cloud_keys": "cloud_keys.txt",
 }
+ARTIFACT_WRITE_LOCK = Lock()
+
+
+def read_previous_artifact(path):
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as stream:
+            if stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                contents = stream.read(64 * 1024 + 1)
+                if len(contents) <= 64 * 1024:
+                    return contents.decode("utf-8")
+    except (OSError, UnicodeError):
+        pass
+    return None
 
 @app.get("/health")
 def health():
@@ -330,6 +347,13 @@ def deception_history(session_id: str):
         "events": history,
     }
 
+@app.get(
+    "/sessions/{session_id}/deception-history/{event_id}/artifact",
+    dependencies=[Depends(verify_api_key)],
+)
+def artifact_snapshot(session_id: str, event_id: int):
+    return {"snapshot": get_artifact_snapshot(session_id, event_id)}
+
 @app.post(
     "/deception-actions/fake-file",
     dependencies=[Depends(verify_api_key)]
@@ -340,19 +364,14 @@ def create_fake_file(request: FakeFileRequest):
     safe_filename = Path(request.filename).name
     file_path = HONEYFS_ROOT / safe_filename
 
-    file_path.write_text(
-        request.content,
-        encoding="utf-8"
-    )
-
-    timestamp = datetime.now(timezone.utc).isoformat()
-
-    event_id = save_deception_event(
-        request.session_id,
-        timestamp,
-        "create_fake_file",
-        f"created:{safe_filename}",
-    )
+    with ARTIFACT_WRITE_LOCK:
+        file_path.write_text(request.content, encoding="utf-8")
+        event_id = save_deception_event(
+            request.session_id,
+            datetime.now(timezone.utc).isoformat(),
+            "create_fake_file",
+            f"created:{safe_filename}",
+        )
 
     return {
         "status": "success",
@@ -385,44 +404,40 @@ def update_artifact(request: UpdateArtifactRequest):
                   detail="Artifact not allowed"
                 )
 
-        if was_artifact_applied_for_evidence(
-            session_id=request.session_id,
-            artifact_name=request.artifact_name,
-            evidence_fingerprint=request.evidence_fingerprint,
-        ):
-            return {
-                "status": "already_applied",
-                "session_id": request.session_id,
-                "artifact_name": request.artifact_name,
-                "evidence_fingerprint": (
-                    request.evidence_fingerprint
-                ),
-                "detail": (
-                    "Same deception action was already "
-                    "applied for this evidence state"
-                ),
-            }
-
         filename = ARTIFACTS[request.artifact_name]
-        HONEYFS_ROOT.mkdir(parents=True, exist_ok=True)
         file_path = HONEYFS_ROOT / filename
 
-        file_path.write_text(
-             request.content,
-             encoding="utf-8"
-        )
+        with ARTIFACT_WRITE_LOCK:
+            if was_artifact_applied_for_evidence(
+                session_id=request.session_id,
+                artifact_name=request.artifact_name,
+                evidence_fingerprint=request.evidence_fingerprint,
+            ):
+                return {
+                    "status": "already_applied",
+                    "session_id": request.session_id,
+                    "artifact_name": request.artifact_name,
+                    "evidence_fingerprint": request.evidence_fingerprint,
+                    "detail": "Same deception action was already applied for this evidence state",
+                }
 
-        timestamp = datetime.now(timezone.utc).isoformat()
-
-        event_id = save_deception_event(
-            request.session_id,
-            timestamp,
-            "update_artifact",
-            (
-                f"updated:{request.artifact_name}:"
-                f"{request.evidence_fingerprint}"
-            ),
-        )
+            HONEYFS_ROOT.mkdir(parents=True, exist_ok=True)
+            content_before = read_previous_artifact(file_path)
+            if content_before == request.content:
+                return {
+                    "status": "unchanged",
+                    "session_id": request.session_id,
+                    "artifact_name": request.artifact_name,
+                    "filename": filename,
+                }
+            file_path.write_text(request.content, encoding="utf-8")
+            event_id = save_deception_event(
+                request.session_id,
+                datetime.now(timezone.utc).isoformat(),
+                "update_artifact",
+                f"updated:{request.artifact_name}:{request.evidence_fingerprint}",
+                artifact_snapshot=(filename, content_before, request.content),
+            )
 
         return {
             "status": "success",

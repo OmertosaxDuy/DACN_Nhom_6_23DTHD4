@@ -14,6 +14,8 @@ from agent.test_hybrid_agent import (
     run_agent_cycle,
 )
 
+from dashboard.progress import track_analysis
+
 from agent.routing_policy import (
     decide_route,
 )
@@ -359,14 +361,15 @@ def main():
                      "[TRIGGER] Starting AI analysis..."
                   )
 
-                  agent_result = run_agent_cycle(
-                    src_ip,
-                    preferred_session_id=session_id,
-                  )
-                  if not isinstance(agent_result, dict):
-                      raise RuntimeError(
-                          "Agent cycle returned no result; telemetry remains pending"
+                  with track_analysis(src_ip, session_id):
+                      agent_result = run_agent_cycle(
+                          src_ip,
+                          preferred_session_id=session_id,
                       )
+                      if not isinstance(agent_result, dict):
+                          raise RuntimeError(
+                              "Agent cycle returned no result; telemetry remains pending"
+                          )
                 else:
                    print( 
                       "[TRIGGER] No commands; "

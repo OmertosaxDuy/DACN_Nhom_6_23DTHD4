@@ -286,6 +286,17 @@ Trong môi trường ảo Python dùng bởi `cyber-realtime-agent.service`, cà
 
 Dùng `.env.example` làm mẫu nếu chưa có `.env`. Đặt `TOOL_API_BASE_URL` theo địa chỉ Tool API mà Agent có thể truy cập, `OLLAMA_HOST` theo máy chạy Ollama, và `OLLAMA_MODEL` theo tên model đã tải. `TOOL_API_KEY` phải khớp với Tool API. Biến môi trường của service được ưu tiên trước giá trị trong `.env`. Khởi động lại service sau khi đổi cấu hình.
 
+## Mở dashboard Mạng Mồi
+
+Chạy từ thư mục gốc của nhánh `tester/two-ssh-routes` trên máy Ubuntu của lab.
+
+```bash
+python -m pip install -r dashboard/requirements.txt
+python -m streamlit run demo_ui.py --server.address 127.0.0.1 --server.port 8501
+```
+
+Dashboard hiển thị phiên Cowrie, kết quả phân tích và lịch sử cập nhật tệp mồi. Để xem nội dung trước và sau, build lại Tool API từ cùng nhánh. Các sự kiện cũ có thể chỉ có lịch sử cập nhật. Kết quả trước/sau chỉ có khi Tool API đã lưu bản nội dung của sự kiện.
+
 ## Documentation
 
 - [System & AI Agent Workflow](WORKFLOW.md)

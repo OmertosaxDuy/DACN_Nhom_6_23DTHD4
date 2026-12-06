@@ -4,6 +4,7 @@ import socket
 import threading
 from datetime import datetime, timezone
 from ipaddress import ip_address
+from uuid import uuid4
 
 GATEWAY_HOST = "0.0.0.0"
 GATEWAY_PORT = 2223
@@ -27,17 +28,21 @@ def trusted_ssh_ips(value):
 TRUSTED_SSH_IPS = trusted_ssh_ips(os.getenv("DACN_PREAUTH_TRUSTED_IPS", ""))
 
 
-def log_route_event(source_ip, route, reason, backend, status):
+def log_route_event(client_address, route, reason, backend, status, *, socket_inode, connection_id):
     event = {
-        "src_ip": source_ip,
+        "src_ip": client_address[0],
+        "src_port": client_address[1],
+        "connection_id": connection_id,
         "route": route,
         "reason": reason,
         "backend": f"{backend[0]}:{backend[1]}",
         "status": status,
+        "socket_inode": socket_inode,
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "source_trust": "trusted" if route == "allow_normal" else "unrecognized",
     }
-    print(f"[ROUTE_EVENT] {json.dumps(event, separators=(',', ':'))}", flush=True)
+    prefix = "[ROUTE_CLOSE]" if status == "disconnected" else "[ROUTE_EVENT]"
+    print(f"{prefix} {json.dumps(event, separators=(',', ':'))}", flush=True)
 
 
 def pipe(source, destination):
@@ -76,8 +81,11 @@ def handle_client(client_socket, client_address):
 
     upstream = None
     connected = False
+    connection_id = uuid4().hex
+    socket_inode = None
 
     try:
+        socket_inode = os.fstat(client_socket.fileno()).st_ino
         upstream = socket.create_connection(
             (
                 backend_host,
@@ -99,7 +107,8 @@ def handle_client(client_socket, client_address):
                 flush=True,
             )
 
-        log_route_event(source_ip, route, reason, backend, "connected")
+        log_route_event(client_address, route, reason, backend, "connected",
+                            socket_inode=socket_inode, connection_id=connection_id)
         connected = True
 
         # Clear connect timeout before bidirectional forwarding.
@@ -132,7 +141,8 @@ def handle_client(client_socket, client_address):
 
     except Exception as exc:
         if not connected:
-            log_route_event(source_ip, route, reason, backend, "backend_error")
+            log_route_event(client_address, route, reason, backend, "backend_error",
+                            socket_inode=socket_inode, connection_id=connection_id)
         print(
             f"[GATEWAY ERROR] {exc}"
         )
@@ -149,11 +159,10 @@ def handle_client(client_socket, client_address):
             except OSError:
                 pass
 
-        print(
-            f"[GATEWAY] Connection closed: "
-            f"{client_address[0]}:"
-            f"{client_address[1]}"
-        )
+        if connected:
+            log_route_event(client_address, route, reason, backend, "disconnected",
+                            socket_inode=socket_inode, connection_id=connection_id)
+        print(f"[GATEWAY] Connection closed: {client_address[0]}:{client_address[1]}")
 
 def main():
     server = socket.socket(

@@ -1,0 +1,149 @@
+"""Local operator console for replaying Decoy-to-Honeypot routing."""
+
+import hmac
+import os
+import sqlite3
+from datetime import datetime, timezone
+
+import streamlit as st
+
+from dashboard.night_theme import apply_night_theme, render_heading, render_identity
+
+from dashboard.data import connection_rows, display_time, pin_route_evidence, recent_gateway_connections
+from dashboard.data import gateway_open_sockets, local_cycles, pin_analysis_evidence
+from gateway.demo_pins import pinned_ips, reset_ip
+
+
+st.set_page_config(page_title='Mạng Mồi · Điều phối IP', layout="wide")
+st.markdown(
+    """<style>
+    .block-container{max-width:1180px;padding-top:3.5rem}
+    .pin-heading{margin-bottom:1.6rem;border-bottom:1px solid #33445c;padding-bottom:.85rem}
+    .pin-heading h1{margin:0;color:#e7f2fc;font-size:2.3rem;letter-spacing:-.035em}
+    .pin-heading p{margin:.4rem 0 0;color:#aebed1}
+    .stApp{background:#0e1725;color:#e7f2fc}
+    [data-testid="stHeader"]{background:#0e1725}
+    .stApp [data-testid="stMarkdownContainer"] p,
+    .stApp [data-testid="stWidgetLabel"] p,
+    .stApp [data-testid="stMetricLabel"] p{color:#d2e0ef}
+    .stApp [data-testid="stMetricValue"]{color:#eff6ff}
+    .stApp [data-testid="stButton"] button{color:#fff}
+    .stApp [data-testid="stButton"] button:disabled{color:#aebed1;background:#28364a}
+    .pin-step{background:#182438;border:1px solid #394e68;border-top:3px solid #79b8ff;
+      border-radius:12px;padding:16px;min-height:124px;margin-bottom:.8rem;
+      overflow-wrap:anywhere}
+    .pin-step.agent{border-top-color:#ffbd75}
+    .pin-step.honeypot{border-top-color:#65dfb0}
+    .pin-step b{color:#ecf5ff;display:block;margin-bottom:7px}
+    .pin-step span{color:#c0cee0;font-size:.95rem;line-height:1.5}
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+apply_night_theme()
+with st.sidebar:
+    render_identity("Điều phối IP")
+render_heading("Điều phối IP", "Theo dõi IP được chuyển hướng sang Cowrie và đối chiếu nhật ký Gateway.")
+
+admin_token = os.getenv("DACN_PIN_ADMIN_TOKEN")
+if not admin_token:
+    st.error("Thiếu DACN_PIN_ADMIN_TOKEN. Hãy đặt mã quản trị khi khởi chạy.")
+    st.stop()
+with st.container(key="mang_moi_admin_token"):
+    entered_token = st.text_input("Mã quản trị", type="password")
+if not hmac.compare_digest(entered_token.encode(), admin_token.encode()):
+    if entered_token:
+        st.error("Mã quản trị không đúng.")
+    st.stop()
+
+auto_refresh = st.toggle("Tự cập nhật mỗi 5 giây", value=True)
+
+
+def pin_time(timestamp):
+    return display_time(datetime.fromtimestamp(timestamp, timezone.utc).isoformat())
+
+
+@st.fragment(run_every=5 if auto_refresh else None)
+def render_pinned_ips():
+    try:
+        pins = pinned_ips()
+    except (OSError, sqlite3.Error):
+        st.error("Không đọc được dữ liệu chuyển hướng IP. Kiểm tra quyền của tiến trình Dashboard.")
+        return
+
+    st.subheader("IP được chuyển hướng sang Cowrie")
+    if not pins:
+        st.info("Chưa có IP được chuyển hướng. Khi Agent ghi nhận phiên đủ điều kiện, IP sẽ xuất hiện ở đây.")
+        return
+
+    st.dataframe([
+        {
+            "IP nguồn": pin["src_ip"],
+            "Phiên kích hoạt": pin["session_id"],
+            "Điểm rủi ro": pin["risk_score"],
+            "Giờ bật chuyển hướng": pin_time(pin["pinned_at"]),
+        }
+        for pin in pins
+    ], hide_index=True, width="stretch")
+
+    pins_by_ip = {pin["src_ip"]: pin for pin in pins}
+    selected = st.selectbox("IP cần xem", list(pins_by_ip), key="pin_inspect_ip")
+    if selected is None:
+        return
+
+    pin = pins_by_ip[selected]
+    events = recent_gateway_connections(selected, include_closes=True)
+    decoy, honeypot = pin_route_evidence(selected, pin["pinned_at"], events)
+    st.subheader(f"Bằng chứng chuyển tuyến · {selected}")
+    cycle = pin_analysis_evidence(
+        pin, decoy, local_cycles(session_id=pin["session_id"], src_ip=selected)
+    )
+    st.dataframe([
+        {
+            "Mốc": "Kết nối vào Decoy",
+            "Giờ (VN)": display_time(decoy["timestamp"]) if decoy else "—",
+            "Mã đối chiếu": (decoy.get("connection_id") or "—") if decoy else "—",
+            "Bằng chứng": "Gateway xác nhận TCP" if decoy else "Chưa thấy trong lịch sử gần đây",
+        },
+        {
+            "Mốc": "Agent phân tích",
+            "Giờ (VN)": display_time(cycle["timestamp"]) if cycle else "—",
+            "Mã đối chiếu": (cycle.get("cycle_id") or "—") if cycle else "—",
+            "Bằng chứng": f"Chu kỳ cùng phiên {pin['session_id']}" if cycle else "Chưa thấy chu kỳ phù hợp trước khi bật chuyển hướng",
+        },
+        {
+            "Mốc": "Bật chuyển hướng sang Cowrie",
+            "Giờ (VN)": pin_time(pin["pinned_at"]),
+            "Mã đối chiếu": pin["session_id"],
+            "Bằng chứng": f"Điểm rủi ro {pin['risk_score']}" if pin["risk_score"] is not None else "Chuyển hướng kiểm thử",
+        },
+        {
+            "Mốc": "Kết nối mới vào Cowrie",
+            "Giờ (VN)": display_time(honeypot["timestamp"]) if honeypot else "—",
+            "Mã đối chiếu": (honeypot.get("connection_id") or "—") if honeypot else "—",
+            "Bằng chứng": "Gateway xác nhận TCP" if honeypot else "Đang chờ bằng chứng sau khi bật chuyển hướng",
+        },
+    ], hide_index=True, width="stretch")
+    st.caption("Mốc Agent được đối chiếu theo IP, phiên kích hoạt và thời gian. "
+               "Đối chiếu xác thực SSH trong nhật ký Cowrie của phiên mới.")
+
+    if events:
+        with st.expander(f"Lịch sử Gateway · {selected}"):
+            sockets = gateway_open_sockets()
+            st.dataframe(connection_rows(events, sockets)[:12], hide_index=True, width="stretch")
+
+    st.caption("Tắt chuyển hướng sẽ đưa kết nối mới về Decoy. Các kết nối đang mở giữ tuyến hiện tại.")
+    if st.button(f"Tắt chuyển hướng {selected}", type="primary"):
+        try:
+            reset_ip(selected)
+        except (OSError, sqlite3.Error):
+            st.error("Không ghi được dữ liệu chuyển hướng IP.")
+            return
+        st.session_state["last_reset_ip"] = selected
+        st.rerun()
+
+
+if last_reset := st.session_state.pop("last_reset_ip", None):
+    st.success(f"Đã tắt chuyển hướng cho {last_reset}. Mở kết nối mới để chạy lại từ Decoy.")
+render_pinned_ips()
