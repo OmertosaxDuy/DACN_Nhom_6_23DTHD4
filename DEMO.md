@@ -370,6 +370,22 @@ db_config
 
 Một deception event mới được ghi cùng evidence fingerprint.
 
+### 15.1. Đối chiếu kết quả nhiều tệp trên dashboard
+
+Dùng một phiên kiểm thử của Cowrie có telemetry ghi nhận tương tác với nhiều tệp mồi. Để quan sát cập nhật nhiều tệp trong một chu kỳ, phiên cần đủ điều kiện ghim IP và từng tệp cần có bằng chứng phù hợp chưa được áp dụng. Agent realtime cần bật chế độ thực thi.
+
+1. Trong **Điều tra phiên**, chọn đúng IP nguồn và ID phiên. Mở **Lệnh & telemetry** để đối chiếu lệnh đã ghi nhận. ID phiên giúp phân biệt các lượt demo của cùng IP.
+2. Mở **Phân tích Agent**, chọn **Chu kỳ phân tích** tương ứng rồi xem bảng **Tệp mồi**, **Kết quả**, **Mã sự kiện** trong **Kết quả Agent**. Nếu ba tệp `db_config`, `cloud_keys` và `backup_credentials` đều đủ điều kiện, bảng sẽ có kết quả riêng cho cả ba. Ghi lại ID phiên và mã chu kỳ cùng với kết quả.
+3. Mở **Deception timeline → Thay đổi tệp mồi**. Đối chiếu mã sự kiện của các dòng báo thành công rồi chọn từng dòng để xem nội dung trước và sau. Dòng **Chưa xác minh thay đổi** cần có bản ghi tương ứng trong lịch sử trước khi dùng làm minh chứng.
+
+**Ảnh minh chứng chu kỳ.** Chụp ID phiên, chu kỳ phân tích đang chọn và bảng kết quả từng tệp trong cùng khung hình.
+
+<!-- Chèn ảnh bảng kết quả từng tệp của một chu kỳ tại đây. -->
+
+**Ảnh minh chứng nội dung.** Chụp bảng lịch sử cập nhật cùng phần nội dung trước và sau của tệp đang chọn. Giữ lại mã sự kiện để đối chiếu với ảnh chu kỳ.
+
+<!-- Chèn ảnh Deception timeline và nội dung tệp trước/sau tại đây. -->
+
 ---
 
 ## 16. Duplicate Protection
@@ -559,3 +575,7 @@ Tóm tắt:
 ```text
 Observe → Analyze → Decide → Route/Act → Adapt → Observe Again
 ```
+
+## Video demo
+
+<!-- Chèn liên kết video quay trực tiếp sau khi hoàn tất demo. -->

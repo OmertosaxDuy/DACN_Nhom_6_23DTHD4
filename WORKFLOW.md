@@ -1077,7 +1077,7 @@ enhanced
 
 Hành động cập nhật monitoring state theo chính sách của hệ thống.
 
-### 19.3. Update Artifact
+### 19.3. Cập nhật tệp mồi
 
 Action Executor gửi dữ liệu có cấu trúc tới Tool API.
 
@@ -1091,6 +1091,10 @@ evidence_fingerprint
 ```
 
 Tool API kiểm tra và áp dụng cập nhật hợp lệ.
+
+Khi chế độ thực thi được bật, có ID phiên, quyết định cuối là `update_artifact` và phiên đủ điều kiện ghim IP, Agent realtime xử lý tệp được chọn trước. Sau đó, Agent xét thêm các tệp trong danh sách cho phép có bằng chứng riêng ghi nhận trong phiên và chưa được cập nhật từ cùng bằng chứng. Mỗi tệp có một lần kiểm tra bằng chứng và một kết quả riêng.
+
+Các lần cập nhật diễn ra tuần tự trong cùng một chu kỳ. Agent ghi trạng thái từng tệp và mã sự kiện nếu Tool API trả về. Trạng thái tổng hợp là `partial` khi có ít nhất một tệp cập nhật thành công và ít nhất một tệp bị chặn hoặc gặp lỗi. `already_applied` và `unchanged` không được tính là thay đổi mới. Dashboard đối chiếu mã sự kiện với lịch sử Tool API trước khi xác nhận nội dung đã đổi.
 
 ### 19.4. Execution Safety
 
@@ -1139,7 +1143,7 @@ backup_credentials
 
 Qwen hỗ trợ lựa chọn artifact phù hợp.
 
-Nội dung deception được tạo bằng Python từ các template được kiểm soát, thay vì cho LLM tạo nội dung tùy ý rồi ghi trực tiếp vào hệ thống.
+Python tạo nội dung tệp mồi từ các mẫu có sẵn. Mỗi lần tạo nội dung, hàm khởi tạo `decoy_secret` trước khi dùng giá trị ngẫu nhiên này cho trường mật khẩu hoặc khóa giả tương ứng với tệp.
 
 ### 20.4. Backup Credential Adaptation
 

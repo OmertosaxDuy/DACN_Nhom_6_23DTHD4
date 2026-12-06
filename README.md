@@ -122,7 +122,7 @@ Trong đó:
 
 - `observe_only`: không thay đổi môi trường.
 - `increase_monitoring`: chuyển monitoring từ normal sang enhanced.
-- `update_artifact`: cập nhật deception artifact được whitelist.
+- `update_artifact`: cập nhật tệp mồi trong danh sách cho phép. Một chu kỳ Agent có thể cập nhật nhiều tệp đủ điều kiện.
 
 Gateway SSH lắng nghe trên cổng `2223` và có hai tuyến:
 
@@ -258,9 +258,9 @@ Credential / backup behavior
 → prefer backup_credentials
 ```
 
-LLM chỉ chọn `artifact_name`.
+Đề xuất của LLM chỉ chọn một `artifact_name`. Khi phiên đủ điều kiện ghim IP, quyết định cuối là `update_artifact` và chế độ thực thi được bật, Agent có thể cập nhật thêm các tệp mồi có bằng chứng phù hợp chưa được áp dụng trong phiên. Python tạo nội dung từ mẫu có sẵn và sinh giá trị mồi ngẫu nhiên cho từng lần tạo nội dung.
 
-Nội dung artifact được Python tạo từ controlled template.
+Xem [luồng cập nhật](WORKFLOW.md#193-cập-nhật-tệp-mồi) và [cách đối chiếu kết quả trên dashboard](DEMO.md#151-đối-chiếu-kết-quả-nhiều-tệp-trên-dashboard).
 
 ---
 
