@@ -8,6 +8,14 @@ class RoutingDecision:
     route: str
     reason: str
 
+def should_pin_to_honeypot(route: str, risk_level: str, command_rows: list[dict]) -> bool:
+    return (
+        route == "route_to_honeypot"
+        and risk_level == "high"
+        and any(row.get("suspicious") is True for row in command_rows)
+    )
+
+
 def calculate_risk_score(
     derived_facts: dict,
 ) -> int:
