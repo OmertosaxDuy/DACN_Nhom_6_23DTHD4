@@ -11,11 +11,17 @@ from database.repository import (
     close_session,
 )
 
-LOG_FILE = "/cowrie-data/log/cowrie/cowrie.json"
+LOG_FILES = (
+    "/cowrie-data/log/cowrie/cowrie.json",
+    "/ssh-decoy-data/log/cowrie/cowrie.json",
+)
 
 
-def ingest_once():
-    raw_events = load_events(LOG_FILE)
+def ingest_once(log_file):
+    try:
+        raw_events = load_events(log_file)
+    except FileNotFoundError:
+        return
 
     for raw_event in raw_events:
         event = normalize_event(raw_event)
@@ -50,7 +56,8 @@ def main():
 
     while True:
         try:
-            ingest_once()
+            for log_file in LOG_FILES:
+                ingest_once(log_file)
         except Exception as e:
             print("Ingestion error:", e, flush=True)
 

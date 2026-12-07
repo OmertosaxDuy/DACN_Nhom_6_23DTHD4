@@ -1,8 +1,228 @@
 import json
 import re
+import shlex
 import time
 
 from agent.campaign_performance import analyze_cached
+
+
+_LOG_WORD = r"""(?:[\w./:@%+=,?~-]+|'[^']*'|"[^"$`\\]*")"""
+_LOG_COMMAND = re.compile(
+    rf"[\w./-]+(?:[ \t]+{_LOG_WORD})*"
+    rf"(?:[ \t]+>[ \t]*{_LOG_WORD})?"
+)
+_SHELL_KEYWORDS = frozenset({
+    "if", "then", "elif", "else", "fi", "for", "while", "until", "do", "done",
+    "case", "esac", "select", "function", "time", "coproc", "[[", "]]",
+    "exit", "return", "exec", "break", "continue", "set", "trap", "eval",
+})
+
+
+def _analysis_commands(command):
+    """Expand straight-line shell input into operations for analysis only."""
+    if not isinstance(command, str) or not re.search(r"[;\n]", command):
+        return [command]
+
+    segments = simple_shell_segments(command, unconditional_only=True)
+    if len(segments) < 2:
+        return [command]
+    operations = [segment.strip(" \t") for segment in segments]
+    for operation in operations:
+        if not _LOG_COMMAND.fullmatch(operation) or operation.split()[0] in _SHELL_KEYWORDS:
+            return [command]
+    return operations
+
+
+KNOWN_DECOY_READS = {
+    "/root/backup_credentials.txt": "credential_discovery",
+    "/root/db_config.txt": "database_discovery",
+    "/root/cloud_keys.txt": "cloud_discovery",
+}
+DECOY_DISCOVERY_BEHAVIORS = frozenset(KNOWN_DECOY_READS.values())
+KNOWN_DECOY_CAT = re.compile(
+    r"\s*cat[ \t]+(?:--[ \t]+)?(?P<quote>['\"]?)"
+    r"(?P<path>/root/(?:backup_credentials|db_config|cloud_keys)\.txt)(?P=quote)\s*"
+)
+
+
+def known_decoy_path(command):
+    match = KNOWN_DECOY_CAT.fullmatch(command)
+    return match.group("path") if match else None
+
+
+GIT_REMOTE = re.compile(
+    r"(?:(?:https?|ssh|git)://[A-Za-z0-9_.@:\[\]-]+/|"
+    r"[A-Za-z0-9_.-]+@[A-Za-z0-9_.-]+:)[A-Za-z0-9_./~%+-]+",
+    re.IGNORECASE,
+)
+
+
+def is_remote_git_clone(arguments):
+    """Recognize a clone with a remote source and an optional destination."""
+    quiet_flags = {"-q", "--quiet", "--single-branch", "--no-tags"}
+    value_flags = {"--depth", "-b", "--branch"}
+    operands = []
+    arguments = iter(arguments)
+    for argument in arguments:
+        if not operands and argument in quiet_flags:
+            continue
+        option, separator, value = argument.partition("=")
+        if not operands and option in value_flags:
+            value = value if separator else next(arguments, "")
+            if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_./+-]*", value):
+                return False
+            continue
+        if not operands and argument == "--":
+            operands.extend(arguments)
+            break
+        operands.append(argument)
+    return (
+        len(operands) in (1, 2)
+        and GIT_REMOTE.fullmatch(operands[0]) is not None
+        and (len(operands) == 1 or re.fullmatch(r"[A-Za-z0-9_./][A-Za-z0-9_./+-]*", operands[1]) is not None)
+    )
+
+
+def direct_download_tool(command):
+    """Recognize standalone file or repository retrieval requests."""
+    if not re.match(r"^\s*(?:wget|curl|git)(?:\s|$)", command) or "\n" in command:
+        return None
+    try:
+        lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
+        lexer.whitespace_split = True
+        lexer.commenters = ""
+        tool, *arguments = lexer
+    except ValueError:
+        return None
+
+    if tool == "git":
+        if arguments[:1] == ["clone"] and is_remote_git_clone(arguments[1:]):
+            return "git clone"
+        return None
+
+    if tool == "wget":
+        quiet_flags = {"-q", "--quiet", "-nv", "--no-verbose"}
+        output_flags = {"-O", "-qO", "--output-document"}
+    else:
+        quiet_flags = {"-s", "-S", "-sS", "-f", "-fsS", "-L", "--fail", "--silent", "--show-error", "--location"}
+        output_flags = {"-o", "--output"}
+
+    urls = 0
+    file_output = tool == "wget"
+    arguments = iter(arguments)
+    for argument in arguments:
+        if argument in quiet_flags:
+            continue
+        if argument in output_flags:
+            path = next(arguments, "")
+            if not re.fullmatch(r"[A-Za-z0-9_./+-]+", path) or path.startswith("-"):
+                return None
+            file_output = True
+        elif tool == "curl" and argument in {"-O", "--remote-name"}:
+            file_output = True
+        elif re.fullmatch(r"https?://[^/\s?#]+(?:[/?#]\S*)?", argument, re.IGNORECASE):
+            urls += 1
+        else:
+            return None
+    return tool if urls == 1 and file_output else None
+
+
+SHELL_SEGMENT_TOKEN = re.compile(
+    r"'[^']*'|\"(?:\\.|[^\"\\])*\"|\\."
+    r"|(?P<separator>&&|\|\||;)|(?P<unsupported>['\"`\\()<>])|(?P<comment>(?<![^\s;&|])#)"
+)
+
+
+def simple_shell_segments(command, *, unconditional_only=False):
+    """Split supported sequences, preserving quoted text as part of its own command."""
+    segments = []
+    lines = command.split("\n") if unconditional_only else command.splitlines()
+    for line in lines:
+        if unconditional_only and not line.strip(" \t"):
+            continue
+        start = 0
+        for token in SHELL_SEGMENT_TOKEN.finditer(line):
+            if token.group("unsupported") and not (unconditional_only and token[0] == ">"):
+                return []
+            if token.group("comment"):
+                line = line[:token.start()]
+                break
+            if token.group("separator"):
+                if unconditional_only and token.group("separator") != ";":
+                    return []
+                segments.append(line[start:token.start()])
+                start = token.end()
+        tail = line[start:]
+        if not unconditional_only or tail.strip(" \t") or start == 0:
+            segments.append(tail)
+    return segments
+
+
+def observed_download_tools(command):
+    """Find download commands in simple scripts without treating quoted text as input."""
+    if not re.search(r"\n|&&|\|\||;", command):
+        return []
+    tools = []
+    for segment in simple_shell_segments(command):
+        tool = direct_download_tool(segment)
+        if tool and tool not in tools:
+            tools.append(tool)
+    return tools
+
+
+SCRIPT_INTERPRETERS = {"sh", "bash", "dash", "zsh", "ksh", "python", "python2", "python3", ".", "source"}
+DIRECT_SCRIPT_PATH = re.compile(r"(?:/|\./|\.\./)[\w./+-]+\.(?:sh|bash|py)")
+
+
+def has_script_invocation(segment):
+    """Recognize explicit invocation in a supported shell segment."""
+    try:
+        tokens = shlex.split(segment, comments=False)
+    except ValueError:
+        return False
+    if not tokens:
+        return False
+    executable, *arguments = tokens
+    interpreter = executable.rsplit("/", 1)[-1]
+    if interpreter in SCRIPT_INTERPRETERS:
+        if arguments[:1] == ["--"]:
+            arguments = arguments[1:]
+        if interpreter not in {".", "source"} and arguments[:1] == ["-c"]:
+            return len(arguments) > 1 and bool(arguments[1].strip())
+        return bool(arguments and arguments[0] and not arguments[0].startswith("-"))
+    return DIRECT_SCRIPT_PATH.fullmatch(executable) is not None
+
+
+DEMO_COMMAND_PREVIEW = re.compile(r"echo '\$ ([^']+)'")
+DEMO_HOLD_PREVIEW = re.compile(r"echo '\[giữ phiên ([0-9]+)s để đối chiếu log\]'")
+
+
+def command_for_classification(command):
+    """Remove matching display echoes from a demo batch while preserving its operations."""
+    if not isinstance(command, str):
+        return command
+    lines = command.splitlines()
+    if len(lines) < 2 or len(lines) % 2:
+        return command
+
+    operations = []
+    for preview_line, operation_line in zip(lines[::2], lines[1::2]):
+        preview = preview_line.strip()
+        operation = operation_line.strip()
+        hold = DEMO_HOLD_PREVIEW.fullmatch(preview)
+        if hold and operation == f"sleep {hold.group(1)}" and operations:
+            operations.append(operation)
+            continue
+        match = DEMO_COMMAND_PREVIEW.fullmatch(preview)
+        if not match or match.group(1) != operation or "<<" in operation:
+            return command
+        try:
+            shlex.split(operation)
+        except ValueError:
+            return command
+        operations.append(operation)
+    return "\n".join(operations)
+
 
 class AnalysisAgent:
     def __init__(self, llm_client=None, model="qwen3:1.7b"):
@@ -54,6 +274,42 @@ class AnalysisAgent:
 
         return response
 
+    @staticmethod
+    def _classify_readonly_inventory(command, facts):
+        """Classify exact observation commands before consulting the LLM cache."""
+        if not isinstance(command, str) or "\n" in command or "\r" in command:
+            return None
+
+        rules = (
+            (r"(?:id|whoami|w|last(?:[ \t]+-n[ \t]+[0-9]+)?|cat[ \t]+(?:--[ \t]+)?/etc/passwd)",
+             "account_discovery", "kiểm tra tài khoản hoặc phiên đăng nhập"),
+            (r"(?:hostname|uptime|pwd|uname(?:[ \t]+-a)?|ps[ \t]+aux|cat[ \t]+(?:--[ \t]+)?/(?:etc/(?:hostname|os-release)|usr/lib/os-release))",
+             "system_discovery", "kiểm tra thông tin hệ thống"),
+            (r"(?:ifconfig|(?:netstat|ss)[ \t]+-(?:antp|tn)|ip(?:[ \t]+-o)?[ \t]+addr)",
+             "network_discovery", "kiểm tra thông tin kết nối hoặc giao diện mạng"),
+            (r"ls[ \t]+-la[ \t]+/(?:tmp|srv/archive/nightly)/?",
+             "file_discovery", "liệt kê mục trong thư mục"),
+        )
+        for pattern, behavior, reason in rules:
+            if re.fullmatch(pattern, command.strip(" \t")):
+                return {
+                    "evidence": [behavior],
+                    "facts": dict(
+                        facts, detected_behaviors=[behavior], other_behaviors=[],
+                        suspicious_command_count=0, overall_confidence=0.0,
+                    ),
+                    "evidence_count": 1,
+                    "command_analysis": [{
+                        "command": command,
+                        "behaviors": [behavior],
+                        "suspicious": False,
+                        "confidence": 1.0,
+                        "reason": f"Log ghi nhận lệnh {reason}.",
+                        "classification_source": "inventory_rule",
+                    }],
+                }
+        return None
+
     def analyze(self, observation: dict) -> dict:
         facts = observation.get("derived_facts", {})
 
@@ -67,6 +323,9 @@ class AnalysisAgent:
         if not self.llm_client or not commands:
             return self._analyze_batch(observation)
 
+        commands = [
+            item for command in commands for item in _analysis_commands(command)
+        ]
         all_items = []
         detected_behaviors = []
 
@@ -84,7 +343,9 @@ class AnalysisAgent:
             command_started = time.perf_counter()
 
             try:
-                result = analyze_cached(self, single_observation)
+                result = self._classify_readonly_inventory(command, single_facts)
+                if result is None:
+                    result = analyze_cached(self, single_observation)
                 for analyzed_item in result.get("command_analysis", []):
                     analyzed_item.setdefault("classification_source", "llm")
             finally:
@@ -138,6 +399,25 @@ class AnalysisAgent:
                 "facts": facts,
                 "evidence_count": 0,
                 "command_analysis": [],
+            }
+
+        if (len(commands) == 1 and isinstance(commands[0], str)
+                and re.fullmatch(r"[ \t]*sleep[ \t]+[0-9]+[ \t]*", commands[0])):
+            return {
+                "evidence": [],
+                "facts": dict(
+                    facts, detected_behaviors=[], other_behaviors=[],
+                    suspicious_command_count=0, overall_confidence=0.0,
+                ),
+                "evidence_count": 0,
+                "command_analysis": [{
+                    "command": commands[0],
+                    "behaviors": [],
+                    "suspicious": False,
+                    "confidence": 1.0,
+                    "reason": "Log ghi nhận lệnh chờ theo thời gian.",
+                    "classification_source": "inventory_rule",
+                }],
             }
 
         # Chỉ nhận echo với một đối số literal, không có shell expansion.
@@ -207,22 +487,47 @@ class AnalysisAgent:
                     }],
                 }
 
-        # Exact reads of known lab artifacts; other commands use the LLM.
-        known_decoys = {
-            "/root/backup_credentials.txt": "credential_discovery",
-            "/root/db_config.txt": "database_discovery",
-            "/root/cloud_keys.txt": "cloud_discovery",
-        }
-        match = None
         if len(commands) == 1 and isinstance(commands[0], str):
-            match = re.fullmatch(
-                r"\s*cat[ \t]+(/root/(?:backup_credentials|db_config|cloud_keys)\.txt)\s*",
-                commands[0],
-            )
+            download_tool = direct_download_tool(commands[0])
+            if download_tool:
+                behavior = "download_attempt"
+                merged_facts = dict(facts)
+                merged_facts.update({
+                    "detected_behaviors": [behavior],
+                    "other_behaviors": [],
+                    "suspicious_command_count": 1,
+                    "overall_confidence": 0.0,
+                })
+                operation = (
+                    "yêu cầu sao chép kho Git từ xa"
+                    if download_tool == "git clone"
+                    else "yêu cầu tải tệp qua HTTP(S)"
+                )
+                print(f"[ANALYSIS RULE] download_attempt · {download_tool}", flush=True)
+                return {
+                    "evidence": [behavior],
+                    "facts": merged_facts,
+                    "evidence_count": 1,
+                    "command_analysis": [{
+                        "command": commands[0],
+                        "behaviors": [behavior],
+                        "suspicious": True,
+                        "confidence": 1.0,
+                        "reason": (
+                            f"{download_tool}: {operation}. "
+                            "Log lệnh ghi nhận yêu cầu, chưa xác nhận thành công."
+                        ),
+                        "classification_source": "direct_download_rule",
+                    }],
+                }
 
-        if match:
-            artifact_path = match.group(1)
-            behavior = known_decoys[artifact_path]
+        # Exact reads of known lab artifacts; other commands use the LLM.
+        artifact_path = None
+        if len(commands) == 1 and isinstance(commands[0], str):
+            artifact_path = known_decoy_path(commands[0])
+
+        if artifact_path:
+            behavior = KNOWN_DECOY_READS[artifact_path]
             merged_facts = dict(facts)
             merged_facts.update({
                 "detected_behaviors": [behavior],
@@ -251,10 +556,8 @@ class AnalysisAgent:
                 }],
             }
 
-        command_text = "\n".join(
-            f"{i + 1}. {cmd}"
-            for i, cmd in enumerate(commands)
-        )
+        model_commands = [command_for_classification(command) for command in commands]
+        command_text = json.dumps(model_commands, ensure_ascii=False)
 
         prompt = f"""
 Classify shell commands by their actual operations.
@@ -284,15 +587,31 @@ Rules:
   echo /root/cloud_keys.txt => behaviors=[], suspicious=false
   rm /root/cloud_keys.txt => behaviors=["file_deletion"]
 - Do not infer actual secret values or file contents from a filename.
-- Literal echo only prints or writes text. It does not execute
-  the printed text. Use behaviors=[] and suspicious=false
-  when no other suspicious operation is performed.
+- Literal echo does not execute the printed text. If the entire input only
+  prints text, use behaviors=[] and suspicious=false. If other operations
+  appear in the input, classify them even when suspicious=false.
 - Shell exit uses behaviors=[] and suspicious=false.
 - A standalone command -v TOOL checks installed tool availability.
   Classify it as system_discovery with suspicious=false.
   Do not label this check execution or credential_discovery.
+- Identity and login/session queries belong to account_discovery; OS and
+  process queries belong to system_discovery; interface and connection
+  queries belong to network_discovery. A behavior can be non-suspicious.
+- A demo verification marker is an ordinary file unless identified as a
+  configured decoy. A command tells you what was requested, not its result.
+- An outbound file transfer is not download_attempt. Describe the request
+  without inventing a behavior label or asserting that the transfer succeeded.
 - Writing a preview file does not install persistence.
 - Downloads require an actual remote retrieval operation.
+- A remote file retrieval command is download_attempt even if its result is
+  unknown. URL mentions, usage output, tool checks, and header-only probes
+  are not file retrieval. Do not infer malware, completion, or execution from
+  the URL or filename.
+- Cloning a remote repository with git clone is download_attempt, with
+  suspicious=true in this honeypot context. A local clone or git --version
+  is not a network download. If a compound command also invokes a script,
+  include execution in addition to download_attempt for that invocation.
+  Do not infer that the script ran successfully or is malware.
 - Do not invent behavior names or infer unseen script contents.
 - Confidence measures classification certainty, not maliciousness.
 - Classify suspicious separately using concrete evidence.
@@ -343,7 +662,8 @@ Rules:
 
 Compound-command consistency:
 - For a compound command, return ONE entry for the original input.
-  Its behaviors must contain the union of actual operation categories.
+  List each actual operation category only once. Use benign_or_unknown only
+  when no concrete category applies to the input as a whole.
 - Literal printing contributes no discovery behavior, but does not
   cancel other operations in the same command.
 - A semicolon inside quotes is literal text, not a command separator.
@@ -368,7 +688,7 @@ Observed commands:
 Return ONLY a JSON object with the key command_analysis.
 Its value is an array containing one object per input command.
 Every object MUST contain all five fields:
-- command: original command string
+- command: exact input string from the Observed commands array
 - behaviors: array containing only allowed behavior names, or []
 - suspicious: JSON boolean
 - confidence: number from 0 to 1
@@ -398,7 +718,7 @@ as behavior names.
                             "properties": {
                                 "command": {
                                     "type": "string",
-                                    "enum": commands,
+                                    "enum": model_commands,
                                 },
                                 "behaviors": {
                                     "type": "array",
@@ -514,8 +834,10 @@ as behavior names.
                     f"{prefix}: missing fields {sorted(missing)}"
                 )
 
-            if item["command"] != command:
+            model_command = model_commands[index - 1]
+            if item["command"] != model_command:
                 raise ValueError(f"{prefix}: command text/order mismatch")
+            item["command"] = command
 
             behaviors = item["behaviors"]
             if not isinstance(behaviors, list):
@@ -529,6 +851,11 @@ as behavior names.
                     raise ValueError(
                         f"{prefix}: unsupported behavior {behavior!r}"
                     )
+
+            behaviors = list(dict.fromkeys(behaviors))
+            if len(behaviors) > 1 and "benign_or_unknown" in behaviors:
+                behaviors.remove("benign_or_unknown")
+            item["behaviors"] = behaviors
 
             if not isinstance(item["suspicious"], bool):
                 raise ValueError(f"{prefix}: suspicious must be boolean")
@@ -546,6 +873,59 @@ as behavior names.
                 or not item["reason"].strip()
             ):
                 raise ValueError(f"{prefix}: reason must be non-empty text")
+
+            download_tools = observed_download_tools(command)
+            segments = simple_shell_segments(command)
+            script_invocation = any(has_script_invocation(segment) for segment in segments)
+            normalized = model_command != command
+            evidence_segments = model_command.splitlines() if normalized else segments
+            decoy_reads = list(dict.fromkeys(
+                KNOWN_DECOY_READS[path]
+                for segment in evidence_segments
+                if (path := known_decoy_path(segment))
+            ))
+            if download_tools or script_invocation or (normalized and decoy_reads):
+                unsupported_behaviors = (set(behaviors) & DECOY_DISCOVERY_BEHAVIORS) - set(decoy_reads)
+                if download_tools and not script_invocation:
+                    unsupported_behaviors.add("execution")
+                item["behaviors"] = [
+                    behavior for behavior in behaviors
+                    if confidence > 0 and behavior != "benign_or_unknown"
+                    and behavior not in unsupported_behaviors
+                ]
+                grounded = []
+                reasons = []
+                if download_tools:
+                    grounded.append("download_attempt")
+                    reasons.append(
+                        f"Log ghi nhận yêu cầu tải từ xa qua {', '.join(download_tools)}. "
+                        "Chưa xác nhận tải thành công."
+                    )
+                if script_invocation:
+                    grounded.append("execution")
+                    reasons.append(
+                        "Log có lệnh gọi script. Chưa xác nhận script chạy thành công."
+                    )
+                if normalized and decoy_reads:
+                    grounded.extend(decoy_reads)
+                    reasons.append("Log có lệnh đọc trực tiếp tệp mồi đã cấu hình.")
+                item["behaviors"].extend(
+                    behavior for behavior in grounded if behavior not in item["behaviors"]
+                )
+                item["suspicious"] = True
+                if set(item["behaviors"]) == set(grounded):
+                    if script_invocation:
+                        item["classification_source"] = "direct_execution_rule"
+                    elif download_tools:
+                        item["classification_source"] = "direct_download_rule"
+                    else:
+                        item["classification_source"] = "known_decoy_read_rule"
+                    item["confidence"] = 1.0
+                item["reason"] = " ".join(reasons)
+            elif normalized and not item["behaviors"]:
+                item["suspicious"] = False
+                item["confidence"] = 0.0
+                item["reason"] = "Qwen chưa trả về nhãn hành vi cho các lệnh được ghi nhận."
         # Merge semantic facts vào deterministic facts
         merged_facts = dict(facts)
 

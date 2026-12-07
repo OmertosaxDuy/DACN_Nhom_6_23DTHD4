@@ -1,6 +1,9 @@
+from gateway.demo_pins import is_pinned
+
 import json
 import os
 import socket
+import sqlite3
 import threading
 from datetime import datetime, timezone
 from ipaddress import ip_address
@@ -10,6 +13,7 @@ GATEWAY_HOST = "0.0.0.0"
 GATEWAY_PORT = 2223
 
 BACKENDS = {
+    "route_to_decoy": ("127.0.0.1", 2225),
     "allow_normal": (
         "127.0.0.1",
         2224,
@@ -75,7 +79,13 @@ def handle_client(client_socket, client_address):
     if source_ip in TRUSTED_SSH_IPS:
         route, reason = "allow_normal", "source_ip_trusted"
     else:
-        route, reason = "route_to_honeypot", "source_ip_not_trusted"
+        try:
+            if is_pinned(source_ip):
+                route, reason = "route_to_honeypot", "agent_pin"
+            else:
+                route, reason = "route_to_decoy", "source_ip_not_trusted"
+        except (OSError, sqlite3.Error):
+            route, reason = "route_to_honeypot", "pin_state_unavailable"
     backend = BACKENDS[route]
     backend_host, backend_port = backend
 
@@ -94,7 +104,7 @@ def handle_client(client_socket, client_address):
             timeout=10,
         )
 
-        if route == "route_to_honeypot":
+        if route in {"route_to_decoy", "route_to_honeypot"}:
             destination = client_socket.getsockname()
             proxy_header = (
                 f"PROXY TCP4 {client_address[0]} {destination[0]} "
@@ -108,7 +118,7 @@ def handle_client(client_socket, client_address):
             )
 
         log_route_event(client_address, route, reason, backend, "connected",
-                            socket_inode=socket_inode, connection_id=connection_id)
+                        socket_inode=socket_inode, connection_id=connection_id)
         connected = True
 
         # Clear connect timeout before bidirectional forwarding.
