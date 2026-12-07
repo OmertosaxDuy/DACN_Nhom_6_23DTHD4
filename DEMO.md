@@ -562,3 +562,7 @@ Tóm tắt:
 ```text
 Observe → Analyze → Decide → Route/Act → Adapt → Observe Again
 ```
+
+## Video demo
+
+[Xem video demo DACN trên YouTube](https://youtu.be/zk3xCTRDRx8)
