@@ -590,4 +590,4 @@ Observe → Analyze → Decide → Route/Act → Adapt → Observe Again
 
 ## Video demo
 
-<!-- Chèn liên kết video quay trực tiếp sau khi hoàn tất demo. -->
+[Xem video demo DACN trên YouTube](https://youtu.be/zk3xCTRDRx8)
