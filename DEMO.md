@@ -588,6 +588,15 @@ Tóm tắt:
 Observe → Analyze → Decide → Route/Act → Adapt → Observe Again
 ```
 
+## So sánh Static và Adaptive Honeypot
+
+Nhóm đo 5 phiên SSH trong lab cho mỗi chế độ. Static ghi nhận trung bình **2 lệnh/phiên** và **0,756 giây/phiên**. Adaptive ghi nhận trung bình **3 lệnh/phiên** và **1,022 giây/phiên**.
+
+- [Báo cáo thực nghiệm và bảng kết quả](experiments/EXPERIMENT_REPORT.md#4-kết-quả-thực-nghiệm)
+- [Dữ liệu CSV của 10 phiên SSH](experiments/results/static_vs_adaptive.csv)
+
+Các số liệu trên đo số lệnh và thời lượng phiên SSH. Tỷ lệ nhận diện bẫy và độ trễ phản hồi chưa có trong bộ dữ liệu này.
+
 ## Video demo
 
 [Xem video demo DACN trên YouTube](https://youtu.be/zk3xCTRDRx8)
