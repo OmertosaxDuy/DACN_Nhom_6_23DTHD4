@@ -2,6 +2,15 @@
 
 Đồ án xây dựng hệ thống **AI Agent hỗ trợ Adaptive Cyber Deception dựa trên Honeypot**, sử dụng Cowrie Honeypot, các decoy service, Tool API và Local LLM.
 
+## So sánh Static và Adaptive Honeypot
+
+Nhóm đo 5 phiên SSH trong lab cho mỗi chế độ. Static ghi nhận trung bình **2 lệnh/phiên** và **0,756 giây/phiên**. Adaptive ghi nhận trung bình **3 lệnh/phiên** và **1,022 giây/phiên**.
+
+- [Báo cáo thực nghiệm và bảng kết quả](experiments/EXPERIMENT_REPORT.md#4-kết-quả-thực-nghiệm)
+- [Dữ liệu CSV của 10 phiên SSH](experiments/results/static_vs_adaptive.csv)
+
+Các số liệu trên đo số lệnh và thời lượng phiên SSH. Tỷ lệ nhận diện bẫy và độ trễ phản hồi chưa có trong bộ dữ liệu này.
+
 ## Project Overview
 
 Kiến trúc mục tiêu đặt **AI Deception Agent / Decision Gateway ở phía trước Honeypot và các decoy service**.
