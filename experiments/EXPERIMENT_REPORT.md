@@ -153,6 +153,23 @@ Các hướng phát triển tiếp theo gồm:
 5. Xây dựng bộ tiêu chí đánh giá IOC và bằng chứng hành vi nhất quán hơn.
 6. So sánh các chính sách deception khác nhau thay vì chỉ so sánh sự có mặt của một trường mồi nhử.
 
+### 7.1. Bổ sung tỷ lệ nhận diện bẫy và độ trễ phản hồi
+
+Chạy cùng cấu hình SSH và cùng thao tác kiểm tra lành tính ở hai chế độ. Khi cần so sánh song song, chạy hai phiên bản Cowrie riêng với cùng cấu hình ban đầu và lưu log theo từng chế độ. Ghi ID phiên để nối số liệu với bảng phiên thực nghiệm.
+
+- **Nhận diện bẫy.** Sau phiên, ghi nhận đánh giá của người tham gia thử nghiệm theo `yes`, `no` hoặc `unknown`. Với `yes`, ghi lý do người tham gia nêu và mốc video hoặc mã sự kiện đối chiếu. Chỉ tính tỷ lệ trên các phiên có đánh giá `yes` hoặc `no` và công bố số phiên đã đánh giá. Việc phiên kết thúc sớm chưa đủ để kết luận người tham gia nhận ra bẫy.
+- **Độ trễ phản hồi SSH.** Trên máy khách lab, đo từ lúc gửi một thao tác kiểm tra lành tính đã chọn đến lúc nhận byte đầu tiên của phản hồi SSH cho chính thao tác đó. Dùng cùng thao tác, cùng mốc và cùng đồng hồ đơn điệu ở hai chế độ. Ghi giá trị theo mili giây. Lượt thiếu thời điểm nhận phản hồi để trống, không ghi thành 0. Thời gian phân tích của mô hình là chỉ số nội bộ riêng.
+- **Dữ liệu hiện có.** CSV 10 phiên trước chỉ có thời lượng phiên, số lệnh và số lần đọc manifest. Hai chỉ số bổ sung chưa được đo trong bộ dữ liệu này.
+
+Từ thư mục gốc, tạo bảng nhập số đo theo ID phiên rồi đối chiếu kết quả sau khi có dữ liệu:
+
+```bash
+python3 experiments/compare_honeypots.py --template > observations.csv
+python3 experiments/compare_honeypots.py --observations observations.csv
+```
+
+Dùng `--sessions` để chỉ tới CSV phiên của đợt đo mới. Công cụ giữ các ô trống ở trạng thái chưa đo, in số mẫu của từng chỉ số và liệt kê ID cùng lý do của từng phiên được đánh giá là đã nhận ra bẫy.
+
 ## 8. Kết luận
 
 Hệ thống AI Agent hỗ trợ Cyber Deception dựa trên Cowrie đã triển khai và kiểm chứng thành công cơ chế phân tích hành vi, lựa chọn artifact và cập nhật nội dung deception sau phiên SSH.

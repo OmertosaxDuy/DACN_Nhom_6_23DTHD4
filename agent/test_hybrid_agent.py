@@ -1337,7 +1337,7 @@ def decide_model_response(src_ip, observation, analysis):
     eligible = {
         name: ARTIFACT_BEHAVIORS[name]
         for name, state in candidates.items()
-        if not state["same_evidence_already_adapted"] and session_id
+        if session_id and state["has_suspicious_evidence"] and not state["same_evidence_already_adapted"]
     }
     facts = analysis["facts"]
     monitoring = observation["monitoring"]
@@ -1354,44 +1354,30 @@ def decide_model_response(src_ip, observation, analysis):
             for row in analysis["command_analysis"][-12:]
         ],
     }
-    automatic_artifact = next(
-        (name for name in eligible if candidates[name]["has_suspicious_evidence"]),
-        None,
-    )
-    if automatic_artifact:
-        reason = f"Phiên có bằng chứng nghi vấn chưa áp dụng cho tệp mồi {automatic_artifact}."
-        trace = {
-            "model": MODEL_NAME,
-            "tool_calls": [],
-            "proposal": None,
-            "selection_seconds": 0.0,
-            "policy_reason": reason,
-        }
-        action = "update_artifact"
-        artifact = automatic_artifact
-    else:
-        trace = choose_honeypot_response(ollama_client, MODEL_NAME, context, {
-            "check_bruteforce": partial(summarize_authentication_evidence, src_ip),
-            "get_decoy_activity": partial(
-                summarize_decoy_evidence, src_ip, observation["collection_limits"]["decoy_events"],
-            ),
-        })
-        for call in trace["tool_calls"]:
-            if call["status"] == "completed":
-                observation["derived_facts"].update(call["facts"])
-                facts.update(call["facts"])
+    trace = choose_honeypot_response(ollama_client, MODEL_NAME, context, {
+        "check_bruteforce": partial(summarize_authentication_evidence, src_ip),
+        "get_decoy_activity": partial(
+            summarize_decoy_evidence, src_ip, observation["collection_limits"]["decoy_events"],
+        ),
+    })
+    for call in trace["tool_calls"]:
+        if call["status"] == "completed":
+            observation["derived_facts"].update(call["facts"])
+            facts.update(call["facts"])
 
-        proposal = trace["proposal"] or {}
-        action = proposal.get("action", "observe_only")
-        artifact = proposal.get("artifact_name")
-        reason = trace.get("policy_reason") or proposal.get("reason") or "No usable model proposal"
+    proposal = trace["proposal"] or {}
+    action = proposal.get("action", "observe_only")
+    artifact = proposal.get("artifact_name")
+    reason = trace.get("policy_reason") or proposal.get("reason") or "No usable model proposal"
 
     routing = decide_route(facts)
     evidence = analysis.get("evidence") or ["Cowrie session telemetry"]
     rejected = None
     if not trace["proposal"] and not trace.get("policy_reason"):
         rejected = "Model or evidence lookup failed"
-    elif action == "update_artifact" and artifact not in eligible:
+    elif action == "update_artifact" and (
+        artifact not in eligible or not set(proposal.get("additional_artifacts", [])).issubset(eligible)
+    ):
         rejected = "Artifact lacks eligible evidence, session context, or was already applied"
     elif action == "increase_monitoring" and (
         not monitoring.get("active") or monitoring.get("level") != "normal"
@@ -1431,18 +1417,11 @@ def decide_model_response(src_ip, observation, analysis):
     return decision, trace
 
 
-def execute_artifact_cycle(actor, decision, src_ip, session_id, observation):
-    """Update each eligible decoy against its per-file evidence in this session."""
-    candidates = observation.get("artifact_adaptation_states", {})
+def execute_artifact_cycle(actor, decision, src_ip, session_id, observation, additional_artifacts):
+    """Apply the model's selected files against each file's own evidence."""
+    candidates = observation["artifact_adaptation_states"]
     first = decision["action_params"]["artifact_name"]
-    artifacts = [first]
-    artifacts.extend(
-        name for name in ARTIFACT_BEHAVIORS
-        if name != first
-        and name in candidates
-        and not candidates[name]["same_evidence_already_adapted"]
-        and candidates[name]["has_suspicious_evidence"]
-    )
+    artifacts = [first, *additional_artifacts]
 
     results = []
     for name in artifacts:
@@ -1608,6 +1587,7 @@ def run_agent_cycle(
         f"tools={','.join(item['tool'] for item in model_trace['tool_calls']) or '-'} "
         f"proposed_action={proposal.get('action', '-')} "
         f"artifact={proposal.get('artifact_name', '-')} "
+        f"additional_artifacts={','.join(proposal.get('additional_artifacts', [])) or '-'} "
         f"validation={model_trace['validation']['status']}",
         flush=True,
     )
@@ -1814,7 +1794,10 @@ def run_agent_cycle(
         try:
             if (update_all_artifacts and latest_session_id
                     and decision["recommended_action"] == "update_artifact"):
-                action_result = execute_artifact_cycle(actor, decision, src_ip, latest_session_id, observation)
+                action_result = execute_artifact_cycle(
+                    actor, decision, src_ip, latest_session_id, observation,
+                    proposal.get("additional_artifacts", []),
+                )
             else:
                 action_result = actor.act(
                     decision=decision, src_ip=src_ip, session_id=latest_session_id,
@@ -1902,7 +1885,7 @@ def run_agent_cycle(
        "analysis": analysis,
        "observation": observation,
        "action_result": action_result,
-       "model_response": None if model_trace.get("policy_reason") else model_trace,
+       "model_response": model_trace,
     }, src_ip=src_ip, observation_seconds=locals().get('observation_elapsed'), analysis_seconds=locals().get('analysis_elapsed'))
 
 # =========================

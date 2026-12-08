@@ -332,8 +332,16 @@ def render_model_response(cycle, verified_artifact_ids):
     proposal = trace.get("proposal") or {}
     validation = trace.get("validation") or {}
     execution = cycle.get("execution") or {}
-    st.markdown("#### Đề xuất của Qwen")
+    st.markdown("#### Quyết định của mô hình")
     st.caption(f"{trace.get('model', 'Qwen')} · Thời gian chọn phản hồi {trace['selection_seconds']:.3f} giây")
+    if trace.get("policy_reason"):
+        st.info(trace["policy_reason"])
+    commands = cycle.get("commands") or []
+    if commands:
+        with st.expander("Hành vi quan sát trong phiên"):
+            for row in commands:
+                behaviors = ", ".join(row.get("behaviors") or []) or "Chưa phân loại"
+                st.text(f"{row.get('command') or ''} · {behaviors}")
     for entry in trace.get("tool_calls", []):
         st.text(f"{entry['tool']} · {entry['status']}")
         with st.expander("Chi tiết truy vấn gốc"):
@@ -343,9 +351,11 @@ def render_model_response(cycle, verified_artifact_ids):
     if not trace.get("tool_calls"):
         st.caption("Truy vấn bổ sung · Không có")
     if proposal:
-        artifact = proposal.get("artifact_name")
+        artifacts = ", ".join(filter(None, [
+            proposal.get("artifact_name"), *proposal.get("additional_artifacts", []),
+        ]))
         action = proposal["action"]
-        st.text(f"Qwen đề xuất · {ACTION_LABELS.get(action, action)}" + (f" · {artifact}" if artifact else ""))
+        st.text(f"Qwen đề xuất · {ACTION_LABELS.get(action, action)}" + (f" · {artifacts}" if artifacts else ""))
         if proposal.get("reason"):
             with st.expander("Lý do gốc từ Qwen"):
                 st.text(proposal["reason"])
@@ -353,6 +363,8 @@ def render_model_response(cycle, verified_artifact_ids):
         st.caption(trace["pin_policy_reason"])
     if validation.get("status") == "blocked":
         st.warning(f"Đề xuất bị chặn. {validation.get('reason')}")
+    elif proposal and validation.get("status") == "accepted":
+        st.caption("Chính sách · Đề xuất hợp lệ")
     if not quiet_artifact_result(execution, verified_artifact_ids):
         status = execution.get("status", "not_executed")
         event_id = execution.get("event_id")
