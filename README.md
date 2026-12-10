@@ -6,10 +6,22 @@
 
 Nhóm đo 5 phiên SSH trong lab cho mỗi chế độ. Static ghi nhận trung bình **2 lệnh/phiên** và **0,756 giây/phiên**. Adaptive ghi nhận trung bình **3 lệnh/phiên** và **1,022 giây/phiên**.
 
-- [Báo cáo thực nghiệm và bảng kết quả](experiments/EXPERIMENT_REPORT.md#4-kết-quả-thực-nghiệm)
-- [Dữ liệu CSV của 10 phiên SSH](experiments/results/static_vs_adaptive.csv)
+### Tài liệu và minh chứng dành cho giảng viên
 
-Các số liệu trên đo số lệnh và thời lượng phiên SSH. Tỷ lệ nhận diện bẫy và độ trễ phản hồi chưa có trong bộ dữ liệu này.
+- [Báo cáo thực nghiệm Static–Adaptive (bản cập nhật 10/12/2026)](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/blob/dacn/model-evaluation/experiments/EXPERIMENT_REPORT.md)
+- [Dữ liệu CSV của 10 phiên SSH](experiments/results/static_vs_adaptive.csv)
+- [Video demo sản phẩm trên YouTube](https://youtu.be/zk3xCTRDRx8)
+- [Kịch bản demo và minh chứng dashboard](DEMO.md)
+- [PR #3 – Mô hình lựa chọn công cụ, tệp mồi và bổ sung chỉ số thực nghiệm](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/pull/3)
+
+Đợt đo bổ sung ngày 10/12/2026 trên Cowrie trực tiếp (5 mẫu cho mỗi chỉ số ở mỗi chế độ) cho kết quả trung vị:
+
+| Chỉ số | Static | Agent đang chạy |
+|---|---:|---:|
+| Độ trễ banner SSH | 4,06 ms | 5,30 ms |
+| Độ trễ phản hồi lệnh SSH | 17,53 ms | 15,12 ms |
+
+Báo cáo lưu toàn bộ số đo và các mốc log kiểm chứng chuyển tuyến từ Decoy sang Cowrie sau khi Agent ghim IP. Tỷ lệ người tham gia nhận ra bẫy chưa được đo. PR #3 hiện chứa bản sửa Agent và kết quả bổ sung.
 
 ## Project Overview
 
