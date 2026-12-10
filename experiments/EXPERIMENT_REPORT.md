@@ -119,6 +119,31 @@ Do đó, không thể đồng nhất việc tăng số lệnh hoặc số sự k
 
 ## 5. Đánh giá kết quả
 
+### Kiểm chứng chuyển tuyến trên VM Tester
+
+Ngày 10/12/2026, Gateway đưa kết nối từ `192.168.255.130` vào Decoy `2225` lúc 06:09:02. Lúc 06:09:21, phiên `aa80e73b80b3` đạt 80 điểm (`high`), Agent cập nhật `db_config` với trạng thái `executed` và ghi `[DEMO_PIN]`. Lúc 06:10:04, Gateway ghi `reason=agent_pin`, `backend=127.0.0.1:2226` và `status=connected` cho kết nối mới từ cùng IP. Các mốc sử dụng giờ Việt Nam.
+
+### Đo độ trễ SSH trực tiếp trên Cowrie
+
+Phép đo dùng `127.0.0.1:2222` trên VM Tester. Độ trễ banner tính từ lúc bắt đầu kết nối TCP đến khi nhận dòng định danh SSH. Độ trễ phản hồi lệnh tính từ lúc gửi `echo dacn-latency` trong shell SSH tương tác sau đăng nhập đến lần đọc nhận được byte đầu tiên của dòng kết quả. Mỗi chế độ dùng một lệnh khởi động để sẵn sàng phiên shell trước khi lấy mẫu. Các kết quả này mô tả SSH qua cổng trực tiếp của Cowrie.
+
+Lượt đo đối chứng bắt đầu lúc 10:17:19 ngày 10/12/2026 theo giờ Việt Nam. Trên cùng VM Tester, script đo nhóm Agent đang chạy trước, sau đó tạm dừng Realtime Agent để đo nhóm Static và bật lại Agent khi hoàn tất. Hai nhóm đều dùng cùng cổng Cowrie và mỗi nhóm có 5 mẫu hợp lệ cho từng chỉ số. Script ghi trạng thái Agent cuối lượt là `active`.
+
+| Lượt | Banner Static (ms) | Banner khi Agent chạy (ms) | Phản hồi lệnh Static (ms) | Phản hồi lệnh khi Agent chạy (ms) |
+|---|---:|---:|---:|---:|
+| 1 | 4,83 | 37,03 | 2.060,82 | 17,10 |
+| 2 | 3,40 | 5,74 | 18,11 | 15,12 |
+| 3 | 4,06 | 5,29 | 14,63 | 14,97 |
+| 4 | 5,23 | 4,35 | 17,40 | 15,87 |
+| 5 | 2,56 | 5,30 | 17,53 | 14,26 |
+| **Trung vị** | **4,06** | **5,30** | **17,53** | **15,12** |
+
+Trong lượt đo này, khi Agent chạy, trung vị banner cao hơn 1,24 ms và trung vị phản hồi lệnh thấp hơn 2,41 ms so với Static. Mẫu phản hồi Static 2.060,82 ms được giữ trong bảng và chưa xác định được nguyên nhân. Với năm mẫu mỗi nhóm và một thứ tự đo cố định, chưa thể quy chênh lệch cho Agent hoặc kết luận Agent cải thiện độ trễ.
+
+Lượt đo banner thăm dò trước đó có trung vị 7,07 ms khi Agent đang chạy. Bảng đối chứng trên chỉ dùng dữ liệu của lượt ngày 10/12 để hai nhóm cùng thuộc một đợt đo. Kết nối trực tiếp đến `2222` đi ngoài Gateway, nên số liệu đánh giá thời gian phản hồi Cowrie theo trạng thái Agent. Độ trễ quyết định hoặc áp dụng chuyển tuyến chưa được đo trong lượt này.
+
+### Cập nhật tệp mồi trong kịch bản thực nghiệm
+
 Thực nghiệm xác nhận chu trình cập nhật deception sau phiên của hệ thống hoạt động thành công.
 
 Khi attacker simulator thực hiện hành vi tìm kiếm credential, Cowrie ghi nhận telemetry. Agent phân tích hành vi, lựa chọn artifact `backup_credentials` và thực hiện cập nhật nội dung thông qua Tool API.
@@ -159,7 +184,7 @@ Chạy cùng cấu hình SSH và cùng thao tác kiểm tra lành tính ở hai 
 
 - **Nhận diện bẫy.** Sau phiên, ghi nhận đánh giá của người tham gia thử nghiệm theo `yes`, `no` hoặc `unknown`. Với `yes`, ghi lý do người tham gia nêu và mốc video hoặc mã sự kiện đối chiếu. Chỉ tính tỷ lệ trên các phiên có đánh giá `yes` hoặc `no` và công bố số phiên đã đánh giá. Việc phiên kết thúc sớm chưa đủ để kết luận người tham gia nhận ra bẫy.
 - **Độ trễ phản hồi SSH.** Trên máy khách lab, đo từ lúc gửi một thao tác kiểm tra lành tính đã chọn đến lúc nhận byte đầu tiên của phản hồi SSH cho chính thao tác đó. Dùng cùng thao tác, cùng mốc và cùng đồng hồ đơn điệu ở hai chế độ. Ghi giá trị theo mili giây. Lượt thiếu thời điểm nhận phản hồi để trống, không ghi thành 0. Thời gian phân tích của mô hình là chỉ số nội bộ riêng.
-- **Dữ liệu hiện có.** CSV 10 phiên trước chỉ có thời lượng phiên, số lệnh và số lần đọc manifest. Hai chỉ số bổ sung chưa được đo trong bộ dữ liệu này.
+- **Dữ liệu hiện có.** CSV 10 phiên trước có thời lượng phiên, số lệnh và số lần đọc manifest. Độ trễ phản hồi SSH được đo trong một đợt đối chứng riêng và trình bày ở mục 5. Tỷ lệ người tham gia nhận diện bẫy chưa được đo.
 
 Từ thư mục gốc, tạo bảng nhập số đo theo ID phiên rồi đối chiếu kết quả sau khi có dữ liệu:
 
