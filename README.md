@@ -21,7 +21,7 @@ Nhóm đo 5 phiên SSH trong lab cho mỗi chế độ. Static ghi nhận trung 
 | Độ trễ banner SSH | 4,06 ms | 5,30 ms |
 | Độ trễ phản hồi lệnh SSH | 17,53 ms | 15,12 ms |
 
-Báo cáo lưu toàn bộ số đo và các mốc log kiểm chứng chuyển tuyến từ Decoy sang Cowrie sau khi Agent ghim IP. Tỷ lệ người tham gia nhận ra bẫy chưa được đo. PR #3 hiện chứa bản sửa Agent và kết quả bổ sung.
+Báo cáo lưu toàn bộ số đo và các mốc log kiểm chứng chuyển tuyến từ Decoy sang Cowrie sau khi Agent ghim IP. Khảo sát thăm dò với hai thành viên (bốn lượt đánh giá) ghi nhận ở cả Static và Adaptive 50% xác nhận nhận ra bẫy (1/2), 50% chưa chắc chắn (1/2) và 100% nhận diện trên số câu trả lời dứt khoát (1/1). Kết quả chưa chứng minh Adaptive giảm nhận diện bẫy. Chi tiết đánh giá và giới hạn nằm trong báo cáo. PR #3 hiện chứa bản sửa Agent và kết quả bổ sung.
 
 ## Project Overview
 
