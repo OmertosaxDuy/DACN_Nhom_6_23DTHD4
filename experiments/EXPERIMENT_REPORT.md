@@ -142,6 +142,29 @@ Trong lượt đo này, khi Agent chạy, trung vị banner cao hơn 1,24 ms và
 
 Lượt đo banner thăm dò trước đó có trung vị 7,07 ms khi Agent đang chạy. Bảng đối chứng trên chỉ dùng dữ liệu của lượt ngày 10/12 để hai nhóm cùng thuộc một đợt đo. Kết nối trực tiếp đến `2222` đi ngoài Gateway, nên số liệu đánh giá thời gian phản hồi Cowrie theo trạng thái Agent. Độ trễ quyết định hoặc áp dụng chuyển tuyến chưa được đo trong lượt này.
 
+### Khảo sát nhận diện Honeypot của người kiểm thử
+
+Ngày 10/12/2026, nhóm thu thập đánh giá tự báo cáo từ hai thành viên đã biết đề tài, mỗi người có kết quả cho cả Static và Adaptive. Người điều phối xác nhận đánh giá của từng thành viên áp dụng cho hai chế độ. Đây là đợt khảo sát riêng, ngoài 10 phiên attacker simulator và đợt đo độ trễ. Chưa có ID phiên Cowrie để đối chiếu độc lập bốn đánh giá này.
+
+| Thành viên | Static | Adaptive | Mức tự tin chung | Lý do tóm tắt |
+|---|---|---|---|---|
+| 1 | Chưa chắc (unknown) | Chưa chắc (unknown) | Chưa cung cấp | Nghi ngờ dữ liệu quan sát được là mồi nhử, nhưng cho rằng bằng chứng chưa đủ để xác định. |
+| 2 | Có (yes) | Có (yes) | 4/5 | Nhận thấy dấu hiệu dữ liệu giả lập và nhận định môi trường là Honeypot. |
+
+| Chỉ số khảo sát | Static | Adaptive |
+|---|---:|---:|
+| Tổng lượt có đánh giá | 2 | 2 |
+| Xác nhận nhận ra bẫy (yes) | 1 | 1 |
+| Xác nhận không nhận ra (no) | 0 | 0 |
+| Chưa chắc chắn (unknown) | 1 | 1 |
+| Tỷ lệ xác nhận nhận ra trên toàn bộ lượt khảo sát | 50% (1/2) | 50% (1/2) |
+| Tỷ lệ chưa chắc chắn | 50% (1/2) | 50% (1/2) |
+| Tỷ lệ nhận diện trên câu trả lời dứt khoát (yes hoặc no) | 100% (1/1) | 100% (1/1) |
+
+Tỷ lệ trên toàn bộ lượt khảo sát là số câu trả lời yes chia cho tổng số lượt có đánh giá. Theo quy ước tại mục 7.1, tỷ lệ nhận diện trên câu trả lời dứt khoát loại unknown khỏi mẫu số. Vì vậy, kết quả 100% của mỗi chế độ chỉ dựa trên một câu trả lời dứt khoát. Unknown được giữ nguyên trong bảng và không tính thành no.
+
+Hai chế độ có cùng phân bố câu trả lời. Khảo sát chưa chứng minh Adaptive làm giảm tỷ lệ nhận diện bẫy. Hai thành viên đều biết đề tài, mức độ tương tác được mô tả trong phản hồi có khác biệt, và chưa có minh chứng độc lập về từng phiên hoặc xác nhận điều kiện làm mù trong mỗi lượt. Kết quả chỉ có giá trị thăm dò nội bộ, cần thêm người tham gia độc lập và quy trình đối chứng thống nhất để khái quát.
+
 ### Cập nhật tệp mồi trong kịch bản thực nghiệm
 
 Thực nghiệm xác nhận chu trình cập nhật deception sau phiên của hệ thống hoạt động thành công.
@@ -184,7 +207,7 @@ Chạy cùng cấu hình SSH và cùng thao tác kiểm tra lành tính ở hai 
 
 - **Nhận diện bẫy.** Sau phiên, ghi nhận đánh giá của người tham gia thử nghiệm theo `yes`, `no` hoặc `unknown`. Với `yes`, ghi lý do người tham gia nêu và mốc video hoặc mã sự kiện đối chiếu. Chỉ tính tỷ lệ trên các phiên có đánh giá `yes` hoặc `no` và công bố số phiên đã đánh giá. Việc phiên kết thúc sớm chưa đủ để kết luận người tham gia nhận ra bẫy.
 - **Độ trễ phản hồi SSH.** Trên máy khách lab, đo từ lúc gửi một thao tác kiểm tra lành tính đã chọn đến lúc nhận byte đầu tiên của phản hồi SSH cho chính thao tác đó. Dùng cùng thao tác, cùng mốc và cùng đồng hồ đơn điệu ở hai chế độ. Ghi giá trị theo mili giây. Lượt thiếu thời điểm nhận phản hồi để trống, không ghi thành 0. Thời gian phân tích của mô hình là chỉ số nội bộ riêng.
-- **Dữ liệu hiện có.** CSV 10 phiên trước có thời lượng phiên, số lệnh và số lần đọc manifest. Độ trễ phản hồi SSH được đo trong một đợt đối chứng riêng và trình bày ở mục 5. Tỷ lệ người tham gia nhận diện bẫy chưa được đo.
+- **Dữ liệu hiện có.** CSV 10 phiên trước có thời lượng phiên, số lệnh và số lần đọc manifest. Độ trễ phản hồi SSH được đo trong một đợt đối chứng riêng và trình bày ở mục 5. Khảo sát nhận diện bẫy với hai thành viên được trình bày ở mục 5. Bộ dữ liệu CSV gốc của attacker simulator chưa chứa đánh giá của người tham gia.
 
 Từ thư mục gốc, tạo bảng nhập số đo theo ID phiên rồi đối chiếu kết quả sau khi có dữ liệu:
 
@@ -202,5 +225,7 @@ Hệ thống AI Agent hỗ trợ Cyber Deception dựa trên Cowrie đã triển
 Trong 10 phiên kiểm thử với attacker simulator, nhóm Adaptive ghi nhận trung bình ba lệnh mỗi phiên so với hai lệnh ở nhóm Static. Thời gian SSH trung bình lần lượt là 1,022 giây và 0,756 giây.
 
 Kết quả cho thấy việc bổ sung mồi nhử có thể dẫn dắt attacker simulator khám phá thêm thông tin giả và tạo ra bằng chứng hành vi bổ sung.
+
+Khảo sát thăm dò với hai thành viên cho cùng tỷ lệ xác nhận nhận diện trên toàn bộ lượt là 50% (1/2) ở cả hai chế độ, cùng với 50% chưa chắc chắn. Trên câu trả lời dứt khoát, mỗi chế độ có tỷ lệ 100% (1/1). Khảo sát chưa chứng minh lợi ích về giảm nhận diện bẫy.
 
 Tuy nhiên, cần các thực nghiệm đa dạng và kiểm soát chặt chẽ hơn trước khi kết luận về hiệu quả giữ chân attacker thực tế hoặc khả năng gia tăng IOC độc lập.
