@@ -6,6 +6,8 @@
 
 **Bản demo tích hợp** nằm trên nhánh [`tester/two-ssh-routes`](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/tree/tester/two-ssh-routes). Đọc [Hướng dẫn sử dụng dự án](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/blob/tester/two-ssh-routes/HUONG_DAN_SU_DUNG.md) để tải đúng nhánh, cài đặt và chạy demo từ Ubuntu mới.
 
+> **Lưu ý cho người chạy demo:** Ô **IP nguồn cần điều tra** trên Dashboard là bộ lọc theo IP của máy tạo kết nối SSH, cần chọn đúng theo môi trường lab. Nếu dùng launcher mặc định và demo trên cùng Ubuntu, nhập `127.0.0.1`. Nếu dùng Kali riêng, nhập IP nguồn thực tế của Kali (ví dụ `192.168.255.130`). Đối chiếu cột **IP nguồn** trong Lịch sử Gateway và `DACN_AGENT_SOURCE_IP` trong `.env`. Giá trị `127.0.0.1` chỉ dành cho kết nối nội bộ trên cùng máy, còn IP `192.168.255.130` là ví dụ của môi trường lab trước đây. Nếu chọn sai IP, Dashboard có thể báo chưa có phiên dù Agent vẫn đang hoạt động.
+
 ## So sánh Static và Adaptive Honeypot
 
 Nhóm đo 5 phiên SSH trong lab cho mỗi chế độ. Static ghi nhận trung bình **2 lệnh/phiên** và **0,756 giây/phiên**. Adaptive ghi nhận trung bình **3 lệnh/phiên** và **1,022 giây/phiên**.
