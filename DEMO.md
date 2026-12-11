@@ -597,6 +597,17 @@ Nhóm đo 5 phiên SSH trong lab cho mỗi chế độ. Static ghi nhận trung 
 
 Các số liệu trên đo số lệnh và thời lượng phiên SSH. Tỷ lệ nhận diện bẫy và độ trễ phản hồi chưa có trong bộ dữ liệu này.
 
+## Minh chứng mô hình chọn công cụ và tệp mồi
+
+Mở Dashboard, chọn đúng phiên Cowrie và mở tab **Phân tích Agent**. Trong mục **Quyết định của mô hình**, đối chiếu các phần sau với cùng ID phiên:
+
+1. **Hành vi quan sát trong phiên** hiển thị lệnh và nhãn hành vi.
+2. **Truy vấn bổ sung** hiển thị tên công cụ đọc bằng chứng khi mô hình yêu cầu, lý do, trạng thái và dữ liệu trả về. Khi bằng chứng ban đầu đã đủ, mô hình có thể đề xuất trực tiếp và mục này hiện **Không có**.
+3. **Qwen đề xuất** hiển thị hành động và những tệp mồi do mô hình chọn. Chính sách kiểm tra đề xuất theo bằng chứng của phiên trước khi Agent thực thi.
+4. **Agent thực thi** và **Deception timeline** hiển thị kết quả. Dùng ID sự kiện để đối chiếu từng tệp đã cập nhật.
+
+Để minh chứng việc tự chọn công cụ, dùng một lượt lab có tên công cụ thật trong mục truy vấn bổ sung và có trạng thái hoàn thành. Video hiện tại là bằng chứng cho phiên lab và các lần cập nhật tệp trong bản đã quay.
+
 ## Video demo
 
 [Xem video demo DACN trên YouTube](https://youtu.be/zk3xCTRDRx8)

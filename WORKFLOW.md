@@ -1143,7 +1143,7 @@ backup_credentials
 
 Qwen hỗ trợ lựa chọn artifact phù hợp.
 
-Python tạo nội dung tệp mồi từ các mẫu có sẵn. Mỗi lần tạo nội dung, hàm khởi tạo `decoy_secret` trước khi dùng giá trị ngẫu nhiên này cho trường mật khẩu hoặc khóa giả tương ứng với tệp.
+Python tạo nội dung tệp mồi từ các mẫu dữ liệu tổng hợp trong `agent/artifact_content.py`. Mỗi lần cập nhật, trường mật khẩu hoặc khóa của hồ sơ lab được tạo ngẫu nhiên. Các địa chỉ mẫu dùng miền `.invalid` và hồ sơ lưu trữ chỉ dành cho lab. Tool API lưu ID phiên, fingerprint và nội dung trước/sau trong lịch sử cập nhật. Script `scripts/init_lab_artifacts.py` dùng chung cấu trúc khi tạo các tệp còn thiếu.
 
 ### 20.4. Backup Credential Adaptation
 
@@ -1159,7 +1159,6 @@ Trong chế độ Adaptive, sau khi Agent phát hiện nhóm hành vi phù hợp
 
 ```text
 BACKUP_MANIFEST=/srv/archive/nightly/manifest.txt
-DECEPTION_SESSION=<session_id>
 ```
 
 Trường `BACKUP_MANIFEST` dẫn tới một artifact giả khác.
