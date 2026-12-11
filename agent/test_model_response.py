@@ -46,6 +46,39 @@ class ModelResponseTests(unittest.TestCase):
         self.auth.assert_not_called()
         self.decoy.assert_not_called()
 
+    def test_invalid_final_proposal_is_retried_with_the_same_evidence(self):
+        self.context.update(monitoring_active=True, monitoring_level="enhanced")
+        self.auth.return_value = {"bruteforce_detected": True, "failed_ssh_attempts": 605}
+        self.client.chat.side_effect = [
+            model_reply(action="read_evidence", tool="check_bruteforce", reason="Check authentication."),
+            model_reply(action="increase_monitoring", reason="Already enhanced."),
+            model_reply(action="update_artifact", artifact_name="db_config", reason="Matching evidence."),
+        ]
+        trace = choose_honeypot_response(self.client, "test", self.context, self.tools)
+        self.assertTrue(trace["final_retry"])
+        self.auth.assert_called_once_with()
+        self.decoy.assert_not_called()
+        self.assertEqual(trace["proposal"]["artifact_name"], "db_config")
+        self.assertNotIn("error", trace)
+        messages = self.client.chat.call_args.kwargs["messages"]
+        self.assertIn("previous final response failed validation", messages[0]["content"])
+        self.assertEqual(json.loads(messages[1]["content"])["additional_evidence"]["facts"], self.auth.return_value)
+
+    def test_repeated_invalid_final_proposal_stays_blocked(self):
+        invalid = model_reply(action="update_artifact", artifact_name="backup_credentials", reason="Not eligible.")
+        self.client.chat.side_effect = [
+            model_reply(action="read_evidence", tool="check_bruteforce", reason="Check authentication."),
+            invalid,
+            invalid,
+        ]
+        trace = choose_honeypot_response(self.client, "test", self.context, self.tools)
+        self.assertTrue(trace["final_retry"])
+        self.assertEqual(trace["tool_calls"][0]["status"], "completed")
+        self.assertIsNone(trace["proposal"])
+        self.assertEqual(trace["error"], "ValueError")
+        self.assertEqual(self.client.chat.call_count, 3)
+        self.auth.assert_called_once_with()
+
     def test_duplicate_or_unsupported_artifact_blocks_the_proposal(self):
         for additional in (["cloud_keys"], ["backup_credentials"]):
             with self.subTest(additional=additional):
