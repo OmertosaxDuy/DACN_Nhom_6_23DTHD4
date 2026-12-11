@@ -2,13 +2,17 @@
 
 Đồ án xây dựng hệ thống **AI Agent hỗ trợ Adaptive Cyber Deception dựa trên Honeypot**, sử dụng Cowrie Honeypot, các decoy service, Tool API và Local LLM.
 
+## Cài đặt và chạy demo
+
+**Bản demo tích hợp** nằm trên nhánh `tester/two-ssh-routes`. Xem [Hướng dẫn sử dụng dự án](HUONG_DAN_SU_DUNG.md) để tải đúng nhánh, tạo cấu hình, khởi động dịch vụ, mở Dashboard và kiểm tra phiên SSH trên Ubuntu.
+
 ## So sánh Static và Adaptive Honeypot
 
 Nhóm đo 5 phiên SSH trong lab cho mỗi chế độ. Static ghi nhận trung bình **2 lệnh/phiên** và **0,756 giây/phiên**. Adaptive ghi nhận trung bình **3 lệnh/phiên** và **1,022 giây/phiên**.
 
 ### Tài liệu và minh chứng dành cho giảng viên
 
-- [Báo cáo thực nghiệm Static–Adaptive (bản cập nhật 10/12/2026)](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/blob/dacn/model-evaluation/experiments/EXPERIMENT_REPORT.md)
+- [Báo cáo thực nghiệm Static–Adaptive (bản cập nhật 10/12/2026)](experiments/EXPERIMENT_REPORT.md)
 - [Dữ liệu CSV của 10 phiên SSH](experiments/results/static_vs_adaptive.csv)
 - [Video demo sản phẩm trên YouTube](https://youtu.be/zk3xCTRDRx8)
 - [Kịch bản demo và minh chứng dashboard](DEMO.md)
@@ -21,7 +25,7 @@ Nhóm đo 5 phiên SSH trong lab cho mỗi chế độ. Static ghi nhận trung 
 | Độ trễ banner SSH | 4,06 ms | 5,30 ms |
 | Độ trễ phản hồi lệnh SSH | 17,53 ms | 15,12 ms |
 
-Báo cáo lưu toàn bộ số đo và các mốc log kiểm chứng chuyển tuyến từ Decoy sang Cowrie sau khi Agent ghim IP. Khảo sát thăm dò với hai thành viên (bốn lượt đánh giá) ghi nhận ở cả Static và Adaptive 50% xác nhận nhận ra bẫy (1/2), 50% chưa chắc chắn (1/2) và 100% nhận diện trên số câu trả lời dứt khoát (1/1). Kết quả chưa chứng minh Adaptive giảm nhận diện bẫy. Chi tiết đánh giá và giới hạn nằm trong báo cáo. PR #3 hiện chứa bản sửa Agent và kết quả bổ sung.
+Báo cáo lưu toàn bộ số đo và các mốc log kiểm chứng chuyển tuyến từ Decoy sang Cowrie sau khi Agent ghim IP. Khảo sát thăm dò với hai thành viên (bốn lượt đánh giá) ghi nhận ở cả Static và Adaptive 50% xác nhận nhận ra bẫy (1/2), 50% chưa chắc chắn (1/2) và 100% nhận diện trên số câu trả lời dứt khoát (1/1). Kết quả chưa chứng minh Adaptive giảm nhận diện bẫy. Chi tiết đánh giá và giới hạn nằm trong báo cáo. PR #3 đã hợp nhất bản sửa Agent và kết quả bổ sung vào nhánh demo.
 
 ## Project Overview
 
@@ -145,14 +149,15 @@ Trong đó:
 - `increase_monitoring`: chuyển monitoring từ normal sang enhanced.
 - `update_artifact`: cập nhật tệp mồi trong danh sách cho phép. Một chu kỳ Agent có thể cập nhật nhiều tệp đủ điều kiện.
 
-Gateway SSH lắng nghe trên cổng `2223` và có hai tuyến:
+Gateway SSH lắng nghe trên cổng `2223` và có ba tuyến:
 
 | IP nguồn | Backend |
 | --- | --- |
 | Có trong `DACN_PREAUTH_TRUSTED_IPS` | Normal `127.0.0.1:2224` |
-| Ngoài danh sách tin cậy | Cowrie Honeypot `127.0.0.1:2226` |
+| Ngoài danh sách tin cậy, chưa được ghim | SSH Decoy `127.0.0.1:2225` |
+| IP được Agent hoặc quản trị viên ghim | Cowrie Honeypot `127.0.0.1:2226` |
 
-Thiết lập danh sách IP trong môi trường của `cyber-gateway.service`. Danh sách trống đưa mọi kết nối vào Cowrie. Agent tiếp tục phân tích telemetry và chọn hành động thích ứng trong Cowrie. Dashboard hiển thị backend thực tế từ log Gateway.
+Thiết lập danh sách IP trong môi trường của `cyber-gateway.service`. Danh sách tin cậy trống đưa phiên chưa được ghim vào SSH Decoy. Agent phân tích telemetry từ cả Decoy và Cowrie. Sau khi IP được ghim, kết nối mới đi tới Cowrie. Dashboard hiển thị backend thực tế từ log Gateway.
 
 **IP nguồn được Agent theo dõi.** `cyber-realtime-agent.service` đọc biến môi trường `DACN_AGENT_SOURCE_IP`, mặc định là `192.168.255.130`. Nếu lab dùng IP khác, đặt biến này trong cấu hình systemd của Agent và dùng đúng IP mà Dashboard/Tool API ghi cho phiên Cowrie. Sau khi cập nhật cấu hình, khởi động lại Agent và kiểm tra dòng `Watching Cowrie telemetry for source IP`. Thử một phiên mới để đối chiếu `[SESSION]`, `[TELEMETRY]` và `[TRIGGER]`. Khi khởi động, Agent có thể lấy phiên đã đóng gần nhất làm mốc và chờ phiên mới.
 
@@ -281,7 +286,7 @@ Credential / backup behavior
 → prefer backup_credentials
 ```
 
-Agent xét riêng bằng chứng cho `backup_credentials`, `db_config` và `cloud_keys`. Khi một tệp có bằng chứng nghi vấn chưa được áp dụng, Agent có thể tự chọn cập nhật tệp đó, kể cả ở mức rủi ro trung bình hoặc khi chế độ giám sát chưa bật. Trong một chu kỳ, Agent thực thi cập nhật từng tệp đủ điều kiện khi chế độ thực thi được bật. Nếu chỉ có bằng chứng phù hợp cho một tệp, danh sách tự động cập nhật chỉ gồm tệp đó. Python tạo nội dung từ mẫu có sẵn và sinh giá trị mồi ngẫu nhiên cho từng lần tạo nội dung.
+Agent xét riêng bằng chứng cho `backup_credentials`, `db_config` và `cloud_keys`. Qwen có thể lựa chọn công cụ truy vấn bổ sung và đề xuất cập nhật một hoặc nhiều tệp trong danh sách đủ điều kiện, kể cả ở mức rủi ro trung bình. Validator kiểm tra đề xuất và Agent thực thi các hành động đã được chấp nhận khi chế độ thực thi được bật. Python tạo nội dung từ mẫu có sẵn và sinh giá trị mồi ngẫu nhiên cho từng lần tạo nội dung.
 
 Xem [luồng cập nhật](WORKFLOW.md#193-cập-nhật-tệp-mồi) và [cách đối chiếu kết quả trên dashboard](DEMO.md#151-đối-chiếu-kết-quả-nhiều-tệp-trên-dashboard).
 

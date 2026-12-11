@@ -70,7 +70,7 @@ services:
       context: ./tool_api
     container_name: dacn-tool-api
     ports:
-      - "8000:8000"
+      - "${DACN_TOOL_API_BIND:-127.0.0.1}:8000:8000"
     environment:
       TOOL_API_KEY: ${TOOL_API_KEY:?TOOL_API_KEY is required}
     volumes:
