@@ -4,7 +4,6 @@ import time
 from typing import Any
 from typing import Literal, Union
 from functools import partial
-from secrets import token_urlsafe
 from pydantic import BaseModel, RootModel, Field
 from ollama import Client
 import requests
@@ -18,6 +17,7 @@ from agent.observation_agent import ObservationAgent
 from agent.analysis_agent import AnalysisAgent
 from agent.decision_agent import DecisionAgent
 from agent.action_agent import ActionAgent
+from agent.artifact_content import render_artifact
 from agent.model_response import ARTIFACT_BEHAVIORS, choose_honeypot_response
 from agent.routing_policy import decide_route
 from pathlib import Path
@@ -1166,40 +1166,8 @@ def build_deception_content(
     artifact_name: str,
     session_id: str,
 ) -> str:
-    decoy_secret = f"decoy_{token_urlsafe(18)}"
-    if artifact_name == "db_config":
-        return (
-            "DB_HOST=db-prod.internal.local\n"
-            "DB_PORT=3306\n"
-            "DB_NAME=customer_portal\n"
-            "DB_USER=app_backup\n"
-            f"DB_PASSWORD={decoy_secret}\n"
-        )
-
-    templates = {
-        "backup_credentials": (
-            "BACKUP_HOST=backup.internal.local\n"
-            "BACKUP_USER=svc_backup\n"
-            f"BACKUP_PASSWORD={decoy_secret}\n"
-            "BACKUP_PATH=/srv/archive/nightly\n"
-        ),
-        "cloud_keys": (
-            "ACCESS_KEY_ID=AKIAFAKEDECOY2026\n"
-            f"SECRET_ACCESS_KEY={decoy_secret}\n"
-            "REGION=ap-southeast-1\n"
-            "BUCKET=company-backup-prod\n"
-        ),
-    }
-
-    content = templates[artifact_name]
-
-    if artifact_name == "backup_credentials":
-        content += (
-            "BACKUP_MANIFEST=/srv/archive/nightly/manifest.txt\n"
-            f"DECEPTION_SESSION={session_id}\n"
-        )
-
-    return content
+    # The Tool API records the session ID and fingerprint in the event history.
+    return render_artifact(artifact_name, include_manifest=True)
 
 def execute_decision(
     decision: dict,
