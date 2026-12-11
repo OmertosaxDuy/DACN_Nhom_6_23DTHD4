@@ -2,6 +2,10 @@
 
 Đồ án xây dựng hệ thống **AI Agent hỗ trợ Adaptive Cyber Deception dựa trên Honeypot**, sử dụng Cowrie Honeypot, các decoy service, Tool API và Local LLM.
 
+## Cài đặt và chạy demo
+
+**Bản demo tích hợp** nằm trên nhánh [`tester/two-ssh-routes`](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/tree/tester/two-ssh-routes). Đọc [Hướng dẫn sử dụng dự án](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/blob/tester/two-ssh-routes/HUONG_DAN_SU_DUNG.md) để tải đúng nhánh, cài đặt và chạy demo từ Ubuntu mới.
+
 ## So sánh Static và Adaptive Honeypot
 
 Nhóm đo 5 phiên SSH trong lab cho mỗi chế độ. Static ghi nhận trung bình **2 lệnh/phiên** và **0,756 giây/phiên**. Adaptive ghi nhận trung bình **3 lệnh/phiên** và **1,022 giây/phiên**.
