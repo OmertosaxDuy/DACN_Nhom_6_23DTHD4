@@ -78,7 +78,31 @@ Mở terminal thứ hai tại thư mục DACN-demo:
 bash scripts/demo_lab.sh dashboard
 ```
 
-Truy cập http://127.0.0.1:8501 trên Ubuntu. Lấy giá trị TOOL_API_KEY từ `.env` trên máy mình và nhập ở sidebar. Điền IP nguồn cần điều tra đúng với DACN_AGENT_SOURCE_IP (127.0.0.1 trong demo một máy). Bật tự cập nhật và theo phiên mới nhất.
+Truy cập http://127.0.0.1:8501 trên Ubuntu. Lấy giá trị TOOL_API_KEY từ `.env` trên máy mình và nhập ở sidebar. Bật tự cập nhật và theo phiên mới nhất.
+
+### Chọn đúng IP nguồn cần điều tra trên Dashboard
+
+**Bước này cần thực hiện theo môi trường demo của từng người.** Dashboard hiện có ô nhập IP nguồn với giá trị ban đầu `192.168.255.130` từ lab trước đây. Giá trị này cần được chỉnh khi môi trường thay đổi.
+
+| Môi trường | IP nguồn cần điều tra | DACN_AGENT_SOURCE_IP |
+|---|---|---|
+| SSH trực tiếp từ Ubuntu vào Gateway cùng máy qua 127.0.0.1 | 127.0.0.1 | 127.0.0.1 |
+| Kali kết nối sang Ubuntu trong mạng lab | IP thực tế của Kali, ví dụ 192.168.255.130 | Cùng IP Kali |
+
+IP nguồn là địa chỉ của máy tạo kết nối mà Gateway ghi nhận. Địa chỉ backend 127.0.0.1:2225 hoặc 127.0.0.1:2226 trong cột Đích là địa chỉ dịch vụ nội bộ trên Ubuntu. Chỉ dùng 127.0.0.1 làm IP điều tra khi chính IP nguồn là 127.0.0.1.
+
+1. Mở **Lịch sử Gateway**, kiểm tra cột **IP nguồn** của kết nối demo vừa tạo.
+2. Nhập địa chỉ đó vào ô **IP nguồn cần điều tra** và nhấn **Làm mới**.
+3. Kiểm tra Agent đang theo dõi cùng IP. Tại thư mục dự án, chạy:
+
+```bash
+grep '^DACN_AGENT_SOURCE_IP=' .env
+sudo journalctl -u cyber-realtime-agent.service -b --no-pager | grep -F 'Attacker identity:' | tail -n 1
+```
+
+Nếu Agent theo dõi IP khác, điều chỉnh `DACN_AGENT_SOURCE_IP` trong `.env` rồi dừng và chạy lại launcher như mục 3 và 8. Khi kết nối từ Kali, cũng cần cấu hình `DACN_GATEWAY_HOST` theo mục 6 để Gateway nhận kết nối từ mạng lab.
+
+**Cách đọc kết quả:** Thông báo “Chưa có phiên Cowrie cho IP này” chỉ cho biết bộ lọc IP hiện tại không trả về phiên. Hãy kiểm tra IP nguồn trước khi kết luận hệ thống lỗi. Để xác nhận demo 3B thành công, đối chiếu phiên SSH, telemetry, quyết định và kết quả thực thi của Agent. Để xác nhận chuyển tuyến sang Cowrie, kiểm tra một kết nối SSH mới vào backend 2226 sau khi Agent ghim IP.
 
 Trang điều phối IP tùy chọn, chạy ở terminal riêng:
 
@@ -175,6 +199,7 @@ Giữ backend và Dashboard trên loopback, chỉ mở Gateway trên mạng lab 
 | Tool API không sẵn sàng | `sudo docker compose logs --tail=60 tool-api data-pipeline`, kiểm tra khóa API và cổng 8000 |
 | Gateway active nhưng SSH lỗi | `sudo docker compose ps`, log Cowrie/Decoy/relay và Gateway |
 | SSH báo host key thay đổi | Xuất lại public key từ backend được quản trị, đối chiếu fingerprint rồi tạo known_hosts riêng như bước 5 |
+| Gateway có kết nối nhưng Dashboard báo chưa có phiên | Đối chiếu cột IP nguồn, ô IP cần điều tra và DACN_AGENT_SOURCE_IP theo mục 4 |
 | Có kết nối nhưng không có lệnh | Kiểm tra đã đăng nhập thành công, đúng IP và log pipeline |
 | Có lệnh nhưng Agent chưa phân tích | Kiểm tra nguồn IP, Ollama, journal Agent và trạng thái đang xử lý |
 | Có quyết định nhưng timeline trống | Kiểm tra trạng thái execution và log Tool API. Một quyết định observe_only không có cập nhật tệp |

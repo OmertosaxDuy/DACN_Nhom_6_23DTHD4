@@ -6,6 +6,8 @@
 
 **Bản demo tích hợp** nằm trên nhánh `tester/two-ssh-routes`. Xem [Hướng dẫn sử dụng dự án](HUONG_DAN_SU_DUNG.md) để tải đúng nhánh, tạo cấu hình, khởi động dịch vụ, mở Dashboard và kiểm tra phiên SSH trên Ubuntu.
 
+> **Lưu ý cho người chạy demo:** Ô **IP nguồn cần điều tra** trên Dashboard là bộ lọc theo IP của máy tạo kết nối SSH, cần chọn đúng theo môi trường lab. Nếu dùng launcher mặc định và demo trên cùng Ubuntu, nhập `127.0.0.1`. Nếu dùng Kali riêng, nhập IP nguồn thực tế của Kali (ví dụ `192.168.255.130`). Đối chiếu cột **IP nguồn** trong Lịch sử Gateway và `DACN_AGENT_SOURCE_IP` trong `.env`. Giá trị `127.0.0.1` chỉ dành cho kết nối nội bộ trên cùng máy, còn IP `192.168.255.130` là ví dụ của môi trường lab trước đây. Nếu chọn sai IP, Dashboard có thể báo chưa có phiên dù Agent vẫn đang hoạt động.
+
 ## So sánh Static và Adaptive Honeypot
 
 Nhóm đo 5 phiên SSH trong lab cho mỗi chế độ. Static ghi nhận trung bình **2 lệnh/phiên** và **0,756 giây/phiên**. Adaptive ghi nhận trung bình **3 lệnh/phiên** và **1,022 giây/phiên**.
@@ -159,7 +161,7 @@ Gateway SSH lắng nghe trên cổng `2223` và có ba tuyến:
 
 Thiết lập danh sách IP trong môi trường của `cyber-gateway.service`. Danh sách tin cậy trống đưa phiên chưa được ghim vào SSH Decoy. Agent phân tích telemetry từ cả Decoy và Cowrie. Sau khi IP được ghim, kết nối mới đi tới Cowrie. Dashboard hiển thị backend thực tế từ log Gateway.
 
-**IP nguồn được Agent theo dõi.** `cyber-realtime-agent.service` đọc biến môi trường `DACN_AGENT_SOURCE_IP`, mặc định là `192.168.255.130`. Nếu lab dùng IP khác, đặt biến này trong cấu hình systemd của Agent và dùng đúng IP mà Dashboard/Tool API ghi cho phiên Cowrie. Sau khi cập nhật cấu hình, khởi động lại Agent và kiểm tra dòng `Watching Cowrie telemetry for source IP`. Thử một phiên mới để đối chiếu `[SESSION]`, `[TELEMETRY]` và `[TRIGGER]`. Khi khởi động, Agent có thể lấy phiên đã đóng gần nhất làm mốc và chờ phiên mới.
+**IP nguồn được Agent theo dõi.** `cyber-realtime-agent.service` đọc biến `DACN_AGENT_SOURCE_IP`. Launcher tạo `.env` mặc định là `127.0.0.1` cho demo một máy. Khi biến này chưa được thiết lập, Agent dùng giá trị dự phòng `192.168.255.130`. Nếu lab dùng IP khác, cấu hình theo IP nguồn thực tế và nhập cùng IP vào Dashboard. Sau khi cập nhật cấu hình, khởi động lại Agent và kiểm tra dòng `Attacker identity:` trong journal. Thử một phiên mới để đối chiếu `[SESSION]`, `[TELEMETRY]` và `[TRIGGER]`. Khi khởi động, Agent có thể lấy phiên đã đóng gần nhất làm mốc và chờ phiên mới.
 
 ---
 
