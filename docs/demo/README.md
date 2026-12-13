@@ -12,4 +12,4 @@ Xem [DEMO.md](../../DEMO.md) để đọc nội dung từng ảnh và các mốc
 | `05-gateway-cowrie.webp` | Gateway ghi nhận kết nối mới vào Cowrie |
 | `06-cowrie-session.webp` | Cowrie ghi nhận phiên SSH mới và xác thực thành công |
 | `07-normal-optional.webp` | Tuyến Normal của IP tin cậy |
-| `08-artifact-update.webp` | So sánh tệp mồi trước và sau cập nhật |
+| `08-artifact-update.webp` | So sánh db_config trước và sau cập nhật, cùng diễn biến phiên Cowrie (11/12/2026) |

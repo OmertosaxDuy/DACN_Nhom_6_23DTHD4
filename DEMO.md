@@ -10,9 +10,9 @@ Demo cho thấy Gateway xử lý các kết nối SSH trong lab và Agent phân 
 | Phân tích hành vi | Chu kỳ `77900501` của phiên `a24dce67ff04` gắn nhãn `cloud_discovery` bằng LLM trong 18,74 giây. Điểm rủi ro 40, tuyến dự kiến Cowrie và thực thi **Chỉ quan sát**. |
 | Agent ghim IP và Gateway chuyển tuyến | IP `192.168.255.130` vào Decoy lúc 19:10:47. Agent ghim phiên `fd5c3bb3b780` lúc 19:11:28 với điểm 100. Kết nối mới từ cổng nguồn `49079` vào Cowrie `2226` lúc 19:23:19 và đăng nhập thành công. |
 | Tuyến Normal | IP tin cậy `192.168.255.50` có một kết nối TCP đang mở trên tuyến `2224`. |
-| Cập nhật tệp mồi | Tool API ghi bản mới của `backup_credentials.txt` lúc 19:57:36, sau khi xử lý phiên `f4449f72e028`. Bản ghi trước/sau cho thấy mật khẩu mồi đổi. |
+| Cập nhật tệp mồi | Tool API cập nhật `db_config.txt` lúc 21:45:36 ngày 11/12/2026. Bản ghi trước/sau cho thấy mật khẩu mồi đổi. |
 
-Tất cả thời điểm trong ảnh là ngày 04/12/2026 theo giờ Việt Nam. **Ảnh 02, ảnh 03 và ảnh 08 thuộc các lượt riêng.** Ảnh **04–06** nối bằng chứng của cùng một chuỗi chuyển tuyến, từ lúc ghim IP đến lúc phiên mới đăng nhập vào Cowrie.
+Ảnh 01–07 ghi nhận ngày 04/12/2026, ảnh 08 ghi nhận ngày 11/12/2026, theo giờ Việt Nam. **Ảnh 02, ảnh 03 và ảnh 08 thuộc các lượt riêng.** Ảnh **04–06** nối bằng chứng của cùng một chuỗi chuyển tuyến, từ lúc ghim IP đến lúc phiên mới đăng nhập vào Cowrie.
 
 ## Giới hạn của kịch bản đã chạy
 
@@ -81,9 +81,9 @@ Thẻ **Normal · 2224** cho thấy một kết nối TCP đang mở từ IP tin
 
 ### 08 · Cập nhật tệp mồi
 
-Phiên kích hoạt `f4449f72e028` đóng lúc **19:56:55**. Tool API cập nhật `backup_credentials.txt` lúc **19:57:36**. So sánh trước/sau cho thấy mật khẩu mồi đổi sang giá trị ngẫu nhiên dạng văn bản và tên tài khoản giữ nguyên.
+Ảnh mới ngày 11/12/2026. Phiên kích hoạt mở lúc **21:43:53**, Tool API cập nhật `db_config.txt` lúc **21:45:36**, phiên đóng lúc **21:47:16**. So sánh trước/sau cho thấy `DB_PASSWORD` của tệp mồi giả lập thay đổi, các trường cấu hình khác giữ nguyên. Bảng diễn biến bên dưới đối chiếu mốc cập nhật với thời gian phiên Cowrie.
 
-![Nội dung trước và sau khi Tool API cập nhật mật khẩu mồi](docs/demo/08-artifact-update.webp)
+![Nội dung db_config trước và sau khi Tool API cập nhật, cùng diễn biến phiên Cowrie](docs/demo/08-artifact-update.webp)
 
 ## Video demo
 
