@@ -1,5 +1,7 @@
 # Demo Scenarios
 
+**Bộ ảnh minh chứng demo SSH thật (9 ảnh):** [Xem DEMO.md – nhánh dacn/demo-ssh-evidence](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/blob/dacn/demo-ssh-evidence/DEMO.md#ảnh-minh-chứng). Gồm tổng quan, Decoy, phân tích Agent, ghim IP, Cowrie, Normal và cập nhật tệp mồi.
+
 ## 1. Mục tiêu demo
 
 Demo hiện tại nhằm chứng minh **adaptive feedback logic** của AI Agent, là nền tảng cho target architecture:
