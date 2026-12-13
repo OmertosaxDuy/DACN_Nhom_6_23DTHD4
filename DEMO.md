@@ -1,6 +1,6 @@
 # Demo Scenarios
 
-**Bộ ảnh minh chứng demo SSH thật (9 ảnh):** [Xem DEMO.md – nhánh dacn/demo-ssh-evidence](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/blob/dacn/demo-ssh-evidence/DEMO.md#ảnh-minh-chứng). Gồm tổng quan, Decoy, phân tích Agent, ghim IP, Cowrie, Normal và cập nhật tệp mồi.
+**Bộ ảnh minh chứng demo SSH thật (9 ảnh):** [Xem bộ ảnh ở cuối tài liệu](#bộ-ảnh-minh-chứng-demo-ssh-thật). Gồm tổng quan, Decoy, phân tích Agent, ghim IP, Cowrie, Normal và cập nhật tệp mồi.
 
 ## 1. Mục tiêu demo
 
@@ -394,7 +394,7 @@ Các ảnh dưới đây minh họa nội dung trước và sau khi cập nhật
 
 **`db_config` – minh chứng cập nhật ngày 11/12/2026.** Dashboard hiển thị giá trị `DB_PASSWORD` của tệp mồi giả lập thay đổi, cùng bảng diễn biến phiên và mốc Tool API ghi cập nhật lúc 21:45:36. Các giá trị trong ảnh là dữ liệu mồi dùng cho lab.
 
-![Nội dung db_config trước và sau khi cập nhật, cùng diễn biến phiên Cowrie](docs/images/demo/db-config-before-after.webp)
+[Xem ảnh 08 – cập nhật tệp mồi](#08--cập-nhật-tệp-mồi).
 
 **`cloud_keys`.**
 
@@ -613,3 +613,59 @@ Mở Dashboard, chọn đúng phiên Cowrie và mở tab **Phân tích Agent**. 
 ## Video demo
 
 [Xem video demo DACN trên YouTube](https://youtu.be/zk3xCTRDRx8)
+
+---
+
+## Bộ ảnh minh chứng demo SSH thật
+
+Ảnh 01–07 thuộc lượt demo ngày 04/12/2026, ảnh 08 là minh chứng mới ngày 11/12/2026, theo giờ Việt Nam. Ảnh 02, 03 và 08 thuộc các lượt riêng; ảnh 04–06 đối chiếu cùng chuỗi chuyển tuyến từ Decoy sang Cowrie. Thông tin xác thực trong ảnh là dữ liệu mồi của lab.
+
+### 01 · Tổng quan trước lượt quay
+
+Tool API, Agent và Gateway sẵn sàng. Dashboard hiển thị cả ba tuyến và cho thấy IP `192.168.255.130` chưa được bật chuyển hướng sang Cowrie ở thời điểm chụp.
+
+![Tổng quan trước lượt quay](docs/demo/01-overview.webp)
+
+### 02 · SSH thật và vào Decoy
+
+Gateway ghi kết nối từ `192.168.255.130:52947` vào SSH Decoy `2225` lúc **15:16:54**. Bản ghi Cowrie cùng IP, cổng nguồn và thời điểm có sự kiện `cowrie.login.success` thuộc phiên `1a26004a4320`.
+
+![Gateway ghi kết nối vào SSH Decoy](docs/demo/02-ssh-decoy.webp)
+
+![Cowrie xác nhận đăng nhập của phiên Decoy](docs/demo/02-ssh-decoy-login.webp)
+
+### 03 · Chu kỳ phân tích của phiên
+
+Phiên `a24dce67ff04`, chu kỳ `77900501`, có một mục được LLM gắn nhãn `cloud_discovery`. Lượt này mất **18,74 giây**, có **40 điểm rủi ro** và ghi nhận **Chỉ quan sát** ở phần thực thi.
+
+![Chu kỳ phân tích và kết quả của Agent](docs/demo/03-agent-cycle.webp)
+
+### 04 · Mốc ghim IP
+
+Trang Điều phối IP đối chiếu kết nối vào Decoy lúc **19:10:47** với phiên kích hoạt `fd5c3bb3b780`. Agent ghim IP lúc **19:11:28** với **100 điểm rủi ro**. Tại thời điểm chụp, bảng còn chờ kết nối mới vào Cowrie.
+
+![Thời điểm và phiên kích hoạt ghim IP](docs/demo/04-pin-evidence.webp)
+
+### 05 · Kết nối mới vào Cowrie
+
+Gateway ghi kết nối mới từ `192.168.255.130:49079` lúc **19:23:19**, đích **`127.0.0.1:2226`**, trạng thái TCP **Đang kết nối**. Cùng bảng còn có kết nối Decoy trước lúc ghim, với cổng nguồn `52729`.
+
+![Lịch sử Gateway xác nhận kết nối mới vào Cowrie](docs/demo/05-gateway-cowrie.webp)
+
+### 06 · Phiên SSH mới trong Cowrie
+
+Nhật ký Cowrie ghi `cowrie.session.connect` và `cowrie.login.success` lúc **19:23:19**. IP và cổng nguồn `192.168.255.130:49079` khớp với kết nối mới trong ảnh 05.
+
+![Cowrie ghi nhận kết nối và xác thực SSH thành công](docs/demo/06-cowrie-session.webp)
+
+### 07 · Tuyến Normal của IP tin cậy
+
+Thẻ **Normal · 2224** cho thấy một kết nối TCP đang mở từ IP tin cậy `192.168.255.50`, với lần kết nối gần nhất lúc **19:28:00**.
+
+![IP tin cậy đi vào tuyến Normal](docs/demo/07-normal-optional.webp)
+
+### 08 · Cập nhật tệp mồi
+
+Ảnh mới ngày 11/12/2026. Phiên kích hoạt mở lúc **21:43:53**, Tool API cập nhật `db_config.txt` lúc **21:45:36**, phiên đóng lúc **21:47:16**. So sánh trước/sau cho thấy `DB_PASSWORD` của tệp mồi giả lập thay đổi, các trường cấu hình khác giữ nguyên. Bảng diễn biến bên dưới đối chiếu mốc cập nhật với thời gian phiên Cowrie.
+
+![Nội dung db_config trước và sau khi Tool API cập nhật, cùng diễn biến phiên Cowrie](docs/images/demo/db-config-before-after.webp)
