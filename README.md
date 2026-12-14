@@ -18,6 +18,8 @@ Nhóm đo 5 phiên SSH trong lab cho mỗi chế độ. Static ghi nhận trung 
 - [Dữ liệu CSV của 10 phiên SSH](experiments/results/static_vs_adaptive.csv)
 - [Video demo sản phẩm trên YouTube](https://youtu.be/zk3xCTRDRx8)
 - [Kịch bản demo và minh chứng dashboard](DEMO.md)
+- [Bộ ảnh minh chứng thực nghiệm SSH](DEMO.md#bộ-ảnh-minh-chứng-demo-ssh-thật)
+- [Bộ ảnh và đối chiếu kịch bản B1–B10](DEMO.md#bộ-ảnh-và-đối-chiếu-kịch-bản-b1b10)
 - [PR #3 – Mô hình lựa chọn công cụ, tệp mồi và bổ sung chỉ số thực nghiệm](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/pull/3)
 
 Đợt đo bổ sung ngày 10/12/2026 trên Cowrie trực tiếp (5 mẫu cho mỗi chỉ số ở mỗi chế độ) cho kết quả trung vị:
