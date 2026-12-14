@@ -39,6 +39,41 @@ class ModelResponseTests(unittest.TestCase):
         second_prompt = self.client.chat.call_args.kwargs["messages"][-1]["content"]
         self.assertEqual(json.loads(second_prompt)["additional_evidence"]["tool"], "get_decoy_activity")
 
+    def test_model_reviews_remaining_artifacts_without_repeating_selected_files(self):
+        self.context["eligible_artifacts"]["backup_credentials"] = "credential_discovery"
+        self.client.chat.side_effect = [
+            model_reply(action="update_artifact", artifact_name="db_config", reason="Database read."),
+            model_reply(action="update_artifact", artifact_name="cloud_keys", reason="Cloud read."),
+            model_reply(action="update_artifact", artifact_name="backup_credentials", reason="Backup read."),
+        ]
+        trace = choose_honeypot_response(self.client, "test", self.context, self.tools)
+        self.assertEqual(trace["proposal"]["additional_artifacts"], ["cloud_keys", "backup_credentials"])
+        self.assertEqual(len(trace["artifact_followups"]), 2)
+        self.assertEqual(self.client.chat.call_count, 3)
+        third_context = json.loads(self.client.chat.call_args.kwargs["messages"][-1]["content"])
+        self.assertEqual(list(third_context["eligible_artifacts"]), ["backup_credentials"])
+        self.auth.assert_not_called()
+        self.decoy.assert_not_called()
+
+    def test_model_can_decline_remaining_artifacts(self):
+        self.client.chat.side_effect = [
+            model_reply(action="update_artifact", artifact_name="db_config", reason="Database evidence."),
+            model_reply(action="observe_only", reason="No additional update justified."),
+        ]
+        trace = choose_honeypot_response(self.client, "test", self.context, self.tools)
+        self.assertEqual(trace["proposal"]["additional_artifacts"], [])
+        self.assertEqual(trace["artifact_followups"][0]["proposal"]["action"], "observe_only")
+
+    def test_invalid_followup_preserves_prior_valid_selection(self):
+        self.client.chat.side_effect = [
+            model_reply(action="update_artifact", artifact_name="db_config", reason="Database evidence."),
+            model_reply(action="update_artifact", artifact_name="db_config", reason="Duplicate."),
+        ]
+        trace = choose_honeypot_response(self.client, "test", self.context, self.tools)
+        self.assertEqual(trace["proposal"]["artifact_name"], "db_config")
+        self.assertEqual(trace["proposal"]["additional_artifacts"], [])
+        self.assertEqual(trace["artifact_followups"][0]["error"], "ValueError")
+
     def test_model_can_observe_without_invoking_tools(self):
         self.client.chat.return_value = model_reply(action="observe_only", reason="Observe session.")
         trace = choose_honeypot_response(self.client, "test", self.context, self.tools)
@@ -47,7 +82,8 @@ class ModelResponseTests(unittest.TestCase):
         self.decoy.assert_not_called()
 
     def test_invalid_final_proposal_is_retried_with_the_same_evidence(self):
-        self.context.update(monitoring_active=True, monitoring_level="enhanced")
+        self.context.update(monitoring_active=True, monitoring_level="enhanced",
+                            eligible_artifacts={"db_config": "database_discovery"})
         self.auth.return_value = {"bruteforce_detected": True, "failed_ssh_attempts": 605}
         self.client.chat.side_effect = [
             model_reply(action="read_evidence", tool="check_bruteforce", reason="Check authentication."),

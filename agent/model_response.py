@@ -79,7 +79,7 @@ def _response_format(schema, artifacts, escalate):
 
 
 def choose_honeypot_response(client, model, context, evidence_tools):
-    """Allow one optional read. Both target IP and limits are bound by the caller."""
+    """Allow one optional evidence read and a bounded review of remaining artifacts."""
     trace = {"model": model, "tool_calls": [], "proposal": None}
     artifacts, escalate = _scope(context)
     needs_authentication_check = (
@@ -108,6 +108,32 @@ def choose_honeypot_response(client, model, context, evidence_tools):
         else:
             proposal = initial
         trace["proposal"] = proposal.model_dump()
+        if isinstance(proposal, ArtifactResponse):
+            selected = [proposal.artifact_name, *proposal.additional_artifacts]
+            remaining = [name for name in artifacts if name not in selected]
+            # Every successful review removes at least one eligible file. The model
+            # can stop with observe_only; no unselected file is added automatically.
+            while remaining:
+                review_context = {
+                    **context,
+                    "eligible_artifacts": {
+                        name: context["eligible_artifacts"][name] for name in remaining
+                    },
+                    "previously_selected_artifacts": selected.copy(),
+                }
+                entry = {"eligible_artifacts": remaining.copy()}
+                trace.setdefault("artifact_followups", []).append(entry)
+                try:
+                    review = _ask(client, model, review_context, FinalResponse, artifact_review=True)
+                except Exception as error:
+                    entry["error"] = type(error).__name__
+                    break
+                entry["proposal"] = review.model_dump()
+                if not isinstance(review, ArtifactResponse):
+                    break
+                selected.extend([review.artifact_name, *review.additional_artifacts])
+                trace["proposal"]["additional_artifacts"] = selected[1:]
+                remaining = [name for name in remaining if name not in selected]
     except Exception as error:
         # External API/model failures leave the current deception state in place.
         trace["error"] = type(error).__name__
@@ -115,8 +141,10 @@ def choose_honeypot_response(client, model, context, evidence_tools):
     return trace
 
 
-def _ask(client, model, context, schema, *, retry=False):
+def _ask(client, model, context, schema, *, retry=False, artifact_review=False):
     artifacts, escalate = _scope(context)
+    if artifact_review:
+        escalate = False
     allowed_actions = ["observe_only"]
     if artifacts:
         allowed_actions.append("update_artifact")
@@ -130,6 +158,12 @@ def _ask(client, model, context, schema, *, retry=False):
         )
     else:
         tool_instruction = "The evidence lookup is complete. Choose one final action. "
+    if artifact_review:
+        tool_instruction += (
+            "Review each remaining eligible file independently. Earlier selected files "
+            "are excluded. Select any remaining files whose observed behavior justifies "
+            "an update, or choose observe_only if none warrant an update. "
+        )
     scope_instruction = (
         "Allowed action values: " + ", ".join(allowed_actions) + ". "
         "Eligible artifact names: " + (", ".join(artifacts) or "none") + ". "
@@ -151,8 +185,10 @@ def _ask(client, model, context, schema, *, retry=False):
                     + tool_instruction
                     + scope_instruction
                     + "Choose only an action allowed by the response format. An allowed artifact "
-                    "must be supported by the observed behavior. Include additional_artifacts "
-                    "only for distinct files you also choose to update. Choose observe_only if uncertain. "
+                    "must be supported by the observed behavior. Evaluate every eligible file individually. "
+                    "When several files have independent suspicious evidence, consider updating each "
+                    "in the same cycle. Include distinct additional selected files in additional_artifacts. "
+                    "Choose observe_only if uncertain. "
                     "Give a brief evidence-based reason."
                 ),
             },
