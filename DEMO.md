@@ -377,7 +377,7 @@ Một deception event mới được ghi cùng evidence fingerprint.
 Dùng một phiên kiểm thử của Cowrie có telemetry ghi nhận tương tác với nhiều tệp mồi. Để quan sát cập nhật nhiều tệp trong một chu kỳ, từng tệp cần có bằng chứng nghi vấn phù hợp chưa được áp dụng. Agent realtime cần bật chế độ thực thi.
 
 1. Trong **Điều tra phiên**, chọn đúng IP nguồn và ID phiên. Mở **Lệnh & telemetry** để đối chiếu lệnh đã ghi nhận. ID phiên giúp phân biệt các lượt demo của cùng IP.
-2. Mở **Phân tích Agent**, chọn **Chu kỳ phân tích** tương ứng rồi xem bảng **Tệp mồi**, **Kết quả**, **Mã sự kiện** trong **Kết quả Agent**. Nếu ba tệp `db_config`, `cloud_keys` và `backup_credentials` đều đủ điều kiện, bảng sẽ có kết quả riêng cho cả ba. Ghi lại ID phiên và mã chu kỳ cùng với kết quả.
+2. Mở **Phân tích Agent**, chọn **Chu kỳ phân tích** tương ứng rồi xem bảng **Tệp mồi**, **Kết quả**, **Mã sự kiện** trong **Kết quả Agent**. Khi Qwen đề xuất cả ba tệp `db_config`, `cloud_keys` và `backup_credentials` và Validator chấp nhận, bảng sẽ có kết quả riêng cho từng tệp. Ghi lại ID phiên và mã chu kỳ cùng với kết quả.
 3. Mở **Deception timeline → Thay đổi tệp mồi**. Đối chiếu mã sự kiện của các dòng báo thành công rồi chọn từng dòng để xem nội dung trước và sau. Dòng **Chưa xác minh thay đổi** cần có bản ghi tương ứng trong lịch sử trước khi dùng làm minh chứng.
 
 **Ảnh minh chứng chu kỳ.** Chụp ID phiên, chu kỳ phân tích đang chọn và bảng kết quả từng tệp trong cùng khung hình.
@@ -386,17 +386,17 @@ Dùng một phiên kiểm thử của Cowrie có telemetry ghi nhận tương t�
 
 **Ảnh minh chứng nội dung.** Chụp bảng lịch sử cập nhật cùng phần nội dung trước và sau của tệp đang chọn. Giữ lại mã sự kiện để đối chiếu với ảnh chu kỳ.
 
-Các ảnh dưới đây minh họa nội dung trước và sau khi cập nhật từng tệp mồi. Hai ảnh `backup_credentials` và `cloud_keys` thuộc lượt demo trước. Ảnh `db_config` được thay bằng minh chứng mới ngày 11/12/2026 (giờ Việt Nam), có bảng diễn biến phiên Cowrie.
+Các ảnh dưới đây minh họa nội dung trước và sau khi cập nhật từng tệp mồi. Hai ảnh `cloud_keys` và `backup_credentials` chụp ngày 14/12/2026, cùng phiên kích hoạt, hiển thị ba bản ghi `update_artifact` thành công cho `db_config`, `cloud_keys` và `backup_credentials` tại 08:17:17 (giờ Việt Nam). Ảnh nội dung trước/sau của `db_config` thuộc lượt demo riêng ngày 11/12/2026. Các trường mật khẩu và khóa trong ảnh là dữ liệu mồi giả lập.
 
-**`backup_credentials`.**
+**`backup_credentials` – cập nhật ngày 14/12/2026.** Giá trị `BACKUP_PASSWORD` thay đổi, các trường cấu hình và đường dẫn manifest giữ nguyên.
 
 ![Nội dung backup_credentials trước và sau khi cập nhật trong Deception timeline](docs/images/demo/backup-credentials-before-after.webp)
 
 **`db_config` – minh chứng cập nhật ngày 11/12/2026.** Dashboard hiển thị giá trị `DB_PASSWORD` của tệp mồi giả lập thay đổi, cùng bảng diễn biến phiên và mốc Tool API ghi cập nhật lúc 21:45:36. Các giá trị trong ảnh là dữ liệu mồi dùng cho lab.
 
-[Xem ảnh 08 – cập nhật tệp mồi](#08--cập-nhật-tệp-mồi).
+![Nội dung db_config trước và sau khi cập nhật ngày 11/12/2026](docs/images/demo/db-config-before-after.webp)
 
-**`cloud_keys`.**
+**`cloud_keys` – cập nhật ngày 14/12/2026.** Giá trị `SECRET_ACCESS_KEY` thay đổi, các trường cấu hình lưu trữ giữ nguyên.
 
 ![Nội dung cloud_keys trước và sau khi cập nhật trong Deception timeline](docs/images/demo/cloud-keys-before-after.webp)
 
