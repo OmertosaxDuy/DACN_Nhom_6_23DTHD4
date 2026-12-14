@@ -669,3 +669,18 @@ Thẻ **Normal · 2224** cho thấy một kết nối TCP đang mở từ IP tin
 Ảnh mới ngày 11/12/2026. Phiên kích hoạt mở lúc **21:43:53**, Tool API cập nhật `db_config.txt` lúc **21:45:36**, phiên đóng lúc **21:47:16**. So sánh trước/sau cho thấy `DB_PASSWORD` của tệp mồi giả lập thay đổi, các trường cấu hình khác giữ nguyên. Bảng diễn biến bên dưới đối chiếu mốc cập nhật với thời gian phiên Cowrie.
 
 ![Nội dung db_config trước và sau khi Tool API cập nhật, cùng diễn biến phiên Cowrie](docs/images/demo/db-config-before-after.webp)
+
+Xem thêm [minh chứng cập nhật cloud_keys và backup_credentials ngày 14/12/2026](#151-đối-chiếu-kết-quả-nhiều-tệp-trên-dashboard) cùng bảng ghi nhận ba cập nhật thành công.
+
+## Bộ ảnh và đối chiếu kịch bản B1–B10
+
+![Menu bộ kiểm thử B1–B10](docs/demo/00-menu-b1-b10.png)
+
+| Nhóm bước | Minh chứng đang có trong dự án |
+| --- | --- |
+| B1–B3 · Khởi tạo và đăng nhập | [Gateway và phiên SSH Decoy](docs/demo/02-ssh-decoy.webp), [Cowrie ghi nhận đăng nhập](docs/demo/02-ssh-decoy-login.webp), [tuyến Normal](docs/demo/07-normal-optional.webp). B2 trong tài liệu kịch bản là mô phỏng ngoại tuyến. |
+| B4–B7 · Ghi nhận hành vi | [Một chu kỳ phân tích LLM trên dashboard](docs/demo/03-agent-cycle.webp). |
+| B8–B9 · Chuyển tuyến | [Mốc ghim IP](docs/demo/04-pin-evidence.webp), [Gateway chuyển sang Cowrie](docs/demo/05-gateway-cowrie.webp), [Cowrie ghi phiên SSH mới](docs/demo/06-cowrie-session.webp). |
+| B10 · Kiểm chứng cập nhật tệp mồi | [Cơ sở dữ liệu](docs/images/demo/db-config-before-after.webp), [cloud](docs/images/demo/cloud-keys-before-after.webp), [backup](docs/images/demo/backup-credentials-before-after.webp). |
+
+Bảng liên kết các minh chứng thực nghiệm hiện có với các nhóm bước tương ứng. Các ảnh thuộc những lượt kiểm thử khác nhau, chưa có đủ ảnh riêng của từng bước B1–B10 trên GitHub. Xem [kịch bản và checklist B1–B10](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/blob/docs/demo-b1-b10/WORKFLOW.md#44-demo-b1-b10).
