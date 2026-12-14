@@ -674,13 +674,82 @@ Xem thêm [minh chứng cập nhật cloud_keys và backup_credentials ngày 14/
 
 ## Bộ ảnh và đối chiếu kịch bản B1–B10
 
-![Menu bộ kiểm thử B1–B10](docs/demo/00-menu-b1-b10.png)
+Kịch bản từ [nhánh docs/demo-b1-b10](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/blob/docs/demo-b1-b10/WORKFLOW.md#44-demo-b1-b10), gồm đủ 10 bước kiểm thử trên VM Tester. Các bước B8–B9 dùng Gateway SSH Decoy và cơ chế ghim IP của Agent. Kết nối SSH trong lab đi qua Gateway cổng `2223`.
 
-| Nhóm bước | Minh chứng đang có trong dự án |
-| --- | --- |
-| B1–B3 · Khởi tạo và đăng nhập | [Gateway và phiên SSH Decoy](docs/demo/02-ssh-decoy.webp), [Cowrie ghi nhận đăng nhập](docs/demo/02-ssh-decoy-login.webp), [tuyến Normal](docs/demo/07-normal-optional.webp). B2 trong tài liệu kịch bản là mô phỏng ngoại tuyến. |
-| B4–B7 · Ghi nhận hành vi | [Một chu kỳ phân tích LLM trên dashboard](docs/demo/03-agent-cycle.webp). |
-| B8–B9 · Chuyển tuyến | [Mốc ghim IP](docs/demo/04-pin-evidence.webp), [Gateway chuyển sang Cowrie](docs/demo/05-gateway-cowrie.webp), [Cowrie ghi phiên SSH mới](docs/demo/06-cowrie-session.webp). |
-| B10 · Kiểm chứng cập nhật tệp mồi | [Cơ sở dữ liệu](docs/images/demo/db-config-before-after.webp), [cloud](docs/images/demo/cloud-keys-before-after.webp), [backup](docs/images/demo/backup-credentials-before-after.webp). |
+![Menu bộ demo của nhóm, từ B1 Recon đến B10 Verification](docs/demo/00-menu-b1-b10.png)
 
-Bảng liên kết các minh chứng thực nghiệm hiện có với các nhóm bước tương ứng. Các ảnh thuộc những lượt kiểm thử khác nhau, chưa có đủ ảnh riêng của từng bước B1–B10 trên GitHub. Xem [kịch bản và checklist B1–B10](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/blob/docs/demo-b1-b10/WORKFLOW.md#44-demo-b1-b10).
+### B1 · Recon — Khám phá dịch vụ
+
+- **Thực hiện:** Chọn B1 trong bộ demo để kiểm tra các dịch vụ trong lab.
+- **Đối chiếu:** Kết quả khám phá dịch vụ, dòng nhận diện Gateway và cổng `2223` nếu có.
+- **Ảnh riêng cần tập hợp:** `docs/demo/01-recon.png`.
+
+### B2 · Brute Force — Mô phỏng ngoại tuyến
+
+- **Thực hiện:** Chọn B2 để chạy kịch bản mô phỏng ngoại tuyến.
+- **Đối chiếu:** Kết quả có nhãn `Offline simulation` hoặc `No SSH requests`. Che mật khẩu mẫu trong ảnh.
+- **Ảnh riêng cần tập hợp:** `docs/demo/02-brute-force-offline.png`.
+
+### B3 · SSH Login — Hai tuyến đăng nhập SSH
+
+- **B3A:** IP tin cậy (ví dụ `192.168.255.50`) đăng nhập tài khoản lab `labuser` bằng khóa. Đối chiếu log `allow_normal` về backend Normal `2224`.
+- **B3B:** IP ngoài danh sách tin cậy (ví dụ `192.168.255.130`) kết nối SSH lab. Đối chiếu tuyến thực tế cùng sự kiện đăng nhập của backend. IP chưa được ghim thường được đưa vào SSH Decoy `2225`.
+- **Minh chứng đang có:** [Tuyến Normal](docs/demo/07-normal-optional.webp), [Gateway vào Decoy](docs/demo/02-ssh-decoy.webp), [Cowrie xác nhận đăng nhập](docs/demo/02-ssh-decoy-login.webp).
+- **Ảnh riêng của bộ demo cần tập hợp:** `docs/demo/03a-ssh-trusted.png`, `docs/demo/03b-ssh-untrusted.png`.
+
+### B4 · Transfer — Ghi nhận truyền tệp
+
+- **Thực hiện:** Chọn B4 để kiểm thử truyền tệp vô hại trong lab.
+- **Đối chiếu:** Kết quả với tệp thử và sự kiện Cowrie tương ứng. Ghi trạng thái quan sát được, ví dụ đã ghi nhận yêu cầu hoặc hoàn tất.
+- **Ảnh riêng cần tập hợp:** `docs/demo/04-transfer.png`.
+
+### B5 · Execution Marker — Ghi nhận dấu hiệu thực thi
+
+- **Thực hiện:** Chọn B5 để chạy bài kiểm thử dấu hiệu thực thi trong shell giả.
+- **Đối chiếu:** Dấu hiệu của bài kiểm thử và bản ghi telemetry thuộc cùng phiên.
+- **Ảnh riêng cần tập hợp:** `docs/demo/05-execution-marker.png`.
+
+### B6 · Session — Theo dõi phiên
+
+- **Thực hiện:** Chọn B6 và mở phần điều tra phiên Cowrie trên Dashboard.
+- **Đối chiếu:** IP nguồn, session ID, mốc mở phiên và mốc đóng nếu đã có.
+- **Minh chứng đang có:** [Nhật ký phiên SSH mới trong Cowrie](docs/demo/06-cowrie-session.webp), [timeline phiên trong ảnh cập nhật tệp mồi](docs/images/demo/db-config-before-after.webp).
+- **Ảnh riêng cần tập hợp:** `docs/demo/06-session.png`.
+
+### B7 · Discovery — Phân tích hành vi
+
+- **Thực hiện:** Chọn B7 để kiểm thử hành vi khám phá trong lab và quan sát Agent.
+- **Đối chiếu:** Tab **Lệnh & telemetry** và kết quả phân loại trong **Phân tích Agent**, theo cùng session ID.
+- **Minh chứng đang có:** [Chu kỳ phân tích LLM với hành vi cloud_discovery](docs/demo/03-agent-cycle.webp).
+- **Ảnh riêng cần tập hợp:** `docs/demo/07-discovery.png`.
+
+### B8 · Decoy Routing — Chuyển vào SSH Decoy
+
+- **Thực hiện:** Chọn B8 để kiểm tra tuyến của IP ngoài danh sách tin cậy trước khi Agent ghim.
+- **Đối chiếu:** Gateway ghi `route_to_decoy` tới SSH Decoy `2225` cho IP nguồn thực tế.
+- **Minh chứng đang có:** [Gateway ghi nhận kết nối vào SSH Decoy](docs/demo/02-ssh-decoy.webp).
+- **Ảnh riêng cần tập hợp:** `docs/demo/08-route-decoy.png`.
+
+### B9 · Cowrie Routing — Ghim IP và chuyển sang Honeypot
+
+- **Thực hiện:** Chọn B9 để kiểm tra kết quả ghim IP và tuyến của một kết nối mới từ cùng IP.
+- **Đối chiếu:** Agent hoặc trang Điều phối IP hiển thị IP, phiên kích hoạt và giờ ghim. Gateway ghi `route_to_honeypot`, `reason=agent_pin`, backend `2226` cho kết nối mới. Ghi session ID mới nếu có.
+- **Minh chứng đang có:** [Mốc ghim IP](docs/demo/04-pin-evidence.webp), [Gateway chuyển sang Cowrie](docs/demo/05-gateway-cowrie.webp), [phiên SSH mới trong Cowrie](docs/demo/06-cowrie-session.webp).
+- **Ảnh riêng cần tập hợp:** `docs/demo/09a-agent-pin.png`, `docs/demo/09b-route-cowrie.png`.
+
+### B10 · Verification — Kiểm chứng cập nhật tệp mồi
+
+- **Thực hiện:** Chọn B10 để kiểm chứng kết quả thích ứng của Agent.
+- **Đối chiếu trên Dashboard:** Mở **Deception timeline → Thay đổi tệp mồi** tại cổng `8501`, chọn dòng cập nhật và xem hai cột **Trước / Sau**, tên tệp, giờ áp dụng và timeline phiên.
+- **Đối chiếu trong phiên:** Đọc lại cùng tệp mồi trong shell giả Cowrie, so sánh nội dung với cột **Sau** và ghi mã phiên dùng để xác minh.
+- **Minh chứng cập nhật đang có:** [db_config](docs/images/demo/db-config-before-after.webp), [cloud_keys](docs/images/demo/cloud-keys-before-after.webp), [backup_credentials](docs/images/demo/backup-credentials-before-after.webp). Xem [chi tiết về các lần cập nhật](#151-đối-chiếu-kết-quả-nhiều-tệp-trên-dashboard).
+- **Ảnh riêng cần tập hợp:** `docs/demo/10a-artifact-before-after.png`, `docs/demo/10b-cowrie-readback.png`.
+
+### Lưu ý khi đối chiếu kết quả
+
+- B8 và B9 sử dụng cùng IP nguồn nhưng là hai kết nối khác nhau. Đối chiếu thời điểm ghim và kết nối mới.
+- B10 đối chiếu giờ Tool API cập nhật với phiên Cowrie thực sự dùng để đọc lại. Nếu chỉ có `observe_only` hoặc đề xuất, ghi đúng trạng thái trong chú thích.
+- IP trong các ảnh là ví dụ của môi trường lab. Khi dùng launcher trên cùng Ubuntu, đối chiếu IP `127.0.0.1` nếu Gateway thực sự ghi nhận IP này.
+- Giữ IP lab, thời gian và mã phiên trong ảnh. Che API key, mật khẩu quản trị và khóa riêng. 
+- Các ảnh liên kết ở mỗi bước là minh chứng thực nghiệm hiện có, thuộc các lượt kiểm thử khác nhau. Những tên ảnh riêng nêu trên là vị trí tập hợp theo checklist gốc và chưa có đủ trên GitHub.
+
