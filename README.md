@@ -290,7 +290,7 @@ Credential / backup behavior
 → prefer backup_credentials
 ```
 
-Agent xét riêng bằng chứng cho `backup_credentials`, `db_config` và `cloud_keys`. Qwen có thể lựa chọn công cụ truy vấn bổ sung và đề xuất cập nhật một hoặc nhiều tệp trong danh sách đủ điều kiện, kể cả ở mức rủi ro trung bình. Validator kiểm tra đề xuất và Agent thực thi các hành động đã được chấp nhận khi chế độ thực thi được bật. Python tạo nội dung từ mẫu có sẵn và sinh giá trị mồi ngẫu nhiên cho từng lần tạo nội dung.
+Agent xét riêng bằng chứng cho `backup_credentials`, `db_config` và `cloud_keys`. Qwen lựa chọn hành động phòng thủ và có thể đề xuất cập nhật một hoặc nhiều tệp trong danh sách đủ điều kiện, kể cả ở mức rủi ro trung bình. Tên hành động được ánh xạ tới Tool API tương ứng; Dashboard hiển thị endpoint được chọn và kết quả thực thi. Validator kiểm tra đề xuất và Agent thực thi các hành động đã được chấp nhận khi chế độ thực thi được bật. Python tạo nội dung từ mẫu có sẵn và sinh giá trị mồi ngẫu nhiên cho từng lần tạo nội dung.
 
 Xem [luồng cập nhật](WORKFLOW.md#193-cập-nhật-tệp-mồi) và [cách đối chiếu kết quả trên dashboard](DEMO.md#151-đối-chiếu-kết-quả-nhiều-tệp-trên-dashboard).
 

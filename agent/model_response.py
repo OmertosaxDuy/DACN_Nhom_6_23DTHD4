@@ -1,4 +1,4 @@
-"""Bounded, model-directed evidence collection for the Cowrie response cycle."""
+"""Model selection of validated defensive API actions for Cowrie."""
 
 import json
 import time
@@ -11,6 +11,12 @@ ARTIFACT_BEHAVIORS = {
     "backup_credentials": "credential_discovery",
     "db_config": "database_discovery",
     "cloud_keys": "cloud_discovery",
+}
+
+
+ACTION_ENDPOINTS = {
+    "update_artifact": "/deception-actions/update-artifact",
+    "increase_monitoring": "/monitoring/increase",
 }
 
 
@@ -31,29 +37,17 @@ class ArtifactResponse(BaseModel):
     reason: str = Field(min_length=1, max_length=300)
 
 
-class EvidenceRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    action: Literal["read_evidence"]
-    tool: Literal["check_bruteforce", "get_decoy_activity"]
-    reason: str = Field(min_length=1, max_length=300)
-
-
-class InitialResponse(RootModel[EvidenceRequest | ObserveResponse | ArtifactResponse]):
-    pass
-
-
 class FinalResponse(RootModel[ObserveResponse | ArtifactResponse]):
     pass
 
 
 def _can_escalate(context):
-    return context.get("monitoring_active") and context.get("monitoring_level") == "normal"
+    return context.get("monitoring_known", True) and context.get("monitoring_level") == "normal"
 
 
 def _scope(context):
-    extra_facts = (context.get("additional_evidence") or {}).get("facts", {})
     has_evidence = any(
-        extra_facts.get(key, context.get(key))
+        context.get(key)
         for key in ("bruteforce_detected", "successful_root_login", "nmap_http_probe_detected")
     )
     artifacts = sorted(ARTIFACT_BEHAVIORS.keys() & context.get("eligible_artifacts", {}).keys())
@@ -78,35 +72,22 @@ def _response_format(schema, artifacts, escalate):
     return response_format
 
 
-def choose_honeypot_response(client, model, context, evidence_tools):
-    """Allow one optional evidence read and a bounded review of remaining artifacts."""
-    trace = {"model": model, "tool_calls": [], "proposal": None}
+def choose_honeypot_response(client, model, context):
+    """Select a defensive action and review independently eligible artifacts."""
+    trace = {"model": model, "proposal": None, "selected_api": None}
     artifacts, escalate = _scope(context)
-    needs_authentication_check = (
-        _can_escalate(context) and context.get("recent_session_login_failures", 0) > 0
-    )
-    if not (artifacts or escalate or needs_authentication_check):
+    if not (artifacts or escalate):
         trace["selection_seconds"] = 0.0
         trace["policy_reason"] = "Phiên chưa có bằng chứng đủ điều kiện thay đổi tệp mồi hoặc tăng giám sát."
         return trace
 
     started = time.perf_counter()
     try:
-        initial = _ask(client, model, context, InitialResponse)
-        if isinstance(initial, EvidenceRequest):
-            entry = {"tool": initial.tool, "reason": initial.reason, "status": "read_failed"}
-            trace["tool_calls"].append(entry)
-            facts = evidence_tools[initial.tool]()
-            entry.update(status="completed", facts=facts)
-            context = {**context, "additional_evidence": {"tool": initial.tool, "facts": facts}}
-            try:
-                proposal = _ask(client, model, context, FinalResponse)
-            except ValueError:
-                # Retry only the final proposal, without re-reading the tool or executing an action.
-                trace["final_retry"] = True
-                proposal = _ask(client, model, context, FinalResponse, retry=True)
-        else:
-            proposal = initial
+        proposal = _ask(client, model, context, FinalResponse)
+        if proposal.action in ACTION_ENDPOINTS:
+            trace["selected_api"] = {
+                "method": "POST", "path": ACTION_ENDPOINTS[proposal.action],
+            }
         trace["proposal"] = proposal.model_dump()
         if isinstance(proposal, ArtifactResponse):
             selected = [proposal.artifact_name, *proposal.additional_artifacts]
@@ -141,7 +122,7 @@ def choose_honeypot_response(client, model, context, evidence_tools):
     return trace
 
 
-def _ask(client, model, context, schema, *, retry=False, artifact_review=False):
+def _ask(client, model, context, schema, *, artifact_review=False):
     artifacts, escalate = _scope(context)
     if artifact_review:
         escalate = False
@@ -150,14 +131,11 @@ def _ask(client, model, context, schema, *, retry=False, artifact_review=False):
         allowed_actions.append("update_artifact")
     if escalate:
         allowed_actions.append("increase_monitoring")
-    if schema is InitialResponse:
-        allowed_actions.append("read_evidence")
-        tool_instruction = (
-            "You may read one extra source if needed: check_bruteforce reads authentication "
-            "failure counts and get_decoy_activity checks related decoy activity. "
-        )
-    else:
-        tool_instruction = "The evidence lookup is complete. Choose one final action. "
+    tool_instruction = "Select a defensive API action using the observed evidence. "
+    for action in allowed_actions:
+        if action in ACTION_ENDPOINTS:
+            tool_instruction += f"{action} invokes POST {ACTION_ENDPOINTS[action]}. "
+    tool_instruction += "observe_only makes no write request. "
     if artifact_review:
         tool_instruction += (
             "Review each remaining eligible file independently. Earlier selected files "
@@ -169,11 +147,6 @@ def _ask(client, model, context, schema, *, retry=False, artifact_review=False):
         "Eligible artifact names: " + (", ".join(artifacts) or "none") + ". "
         "For observe_only or increase_monitoring use only action and reason. "
     )
-    if retry:
-        scope_instruction += (
-            "The previous final response failed validation. Return a corrected JSON response "
-            "using only the allowed action values and eligible artifact names above. "
-        )
     response = client.chat(
         model=model,
         messages=[

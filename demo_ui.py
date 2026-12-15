@@ -342,20 +342,20 @@ def render_model_response(cycle, verified_artifact_ids):
             for row in commands:
                 behaviors = ", ".join(row.get("behaviors") or []) or "Chưa phân loại"
                 st.text(f"{row.get('command') or ''} · {behaviors}")
-    for entry in trace.get("tool_calls", []):
-        st.text(f"{entry['tool']} · {entry['status']}")
-        with st.expander("Chi tiết truy vấn gốc"):
-            st.text(entry["reason"])
-            if entry.get("facts"):
-                st.json(entry["facts"])
-    if not trace.get("tool_calls"):
-        st.caption("Truy vấn bổ sung · Không có")
     if proposal:
         artifacts = ", ".join(filter(None, [
             proposal.get("artifact_name"), *proposal.get("additional_artifacts", []),
         ]))
         action = proposal["action"]
         st.text(f"Qwen đề xuất · {ACTION_LABELS.get(action, action)}" + (f" · {artifacts}" if artifacts else ""))
+        selected_api = trace.get("selected_api")
+        if selected_api:
+            st.markdown("**Tool API được Qwen lựa chọn**")
+            st.code(f"{selected_api['method']} {selected_api['path']}", language="text")
+        elif action == "observe_only":
+            st.caption("Chỉ quan sát · không yêu cầu cập nhật qua API")
+        elif action in {"update_artifact", "increase_monitoring"}:
+            st.caption("Chu kỳ cũ · chưa có bản ghi endpoint API được chọn.")
         if proposal.get("reason"):
             with st.expander("Lý do gốc từ Qwen"):
                 st.text(proposal["reason"])
@@ -365,6 +365,27 @@ def render_model_response(cycle, verified_artifact_ids):
         st.warning(f"Đề xuất bị chặn. {validation.get('reason')}")
     elif proposal and validation.get("status") == "accepted":
         st.caption("Chính sách · Đề xuất hợp lệ")
+    calls = execution.get("artifacts") or [execution]
+    api_rows = []
+    for item in calls:
+        call = item.get("api_call")
+        if call:
+            event_id = item.get("event_id")
+            status = item.get("status")
+            if quiet_artifact_result(item, verified_artifact_ids):
+                status = "Chưa xác minh thay đổi" if status == "executed" else RESULT_LABELS.get(status, status)
+            else:
+                status = RESULT_LABELS.get(status, status)
+            api_rows.append({
+                "Tool API thực tế": f"{call['method']} {call['path']}",
+                "Tệp mồi": item.get("artifact_name") or "—",
+                "Kết quả API": call.get("response_status") or "—",
+                "Trạng thái": status,
+                "Mã sự kiện / giám sát": event_id or item.get("monitoring_id") or "—",
+            })
+    if api_rows:
+        st.markdown("**Lịch sử thực thi Tool API trong chu kỳ**")
+        st.dataframe(api_rows, hide_index=True, width="stretch")
     if not quiet_artifact_result(execution, verified_artifact_ids):
         status = execution.get("status", "not_executed")
         event_id = execution.get("event_id")
