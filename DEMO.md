@@ -638,7 +638,7 @@ Phiên Cowrie `db93e7158b9c`, IP nguồn `192.168.255.130`, chu kỳ `e281e5d8` 
 
 ## Bộ ảnh minh chứng demo SSH thật
 
-Ảnh 01–07 thuộc lượt demo ngày 04/12/2026, ảnh 08 là minh chứng mới ngày 11/12/2026, theo giờ Việt Nam. Ảnh 02, 03 và 08 thuộc các lượt riêng; ảnh 04–06 đối chiếu cùng chuỗi chuyển tuyến từ Decoy sang Cowrie. Thông tin xác thực trong ảnh là dữ liệu mồi của lab.
+Ảnh 01, 02 và 04–07 thuộc lượt demo ngày 04/12/2026; ảnh 03 là minh chứng mới ngày 15/12/2026, ảnh 08 thuộc lượt ngày 11/12/2026, theo giờ Việt Nam. Ảnh 02, 03 và 08 thuộc các lượt riêng; ảnh 04–06 đối chiếu cùng chuỗi chuyển tuyến từ Decoy sang Cowrie. Thông tin xác thực trong ảnh là dữ liệu mồi của lab.
 
 ### 01 · Tổng quan trước lượt quay
 
@@ -656,7 +656,7 @@ Gateway ghi kết nối từ `192.168.255.130:52947` vào SSH Decoy `2225` lúc 
 
 ### 03 · Chu kỳ phân tích của phiên
 
-Phiên `a24dce67ff04`, chu kỳ `77900501`, có một mục được LLM gắn nhãn `cloud_discovery`. Lượt này mất **18,74 giây**, có **40 điểm rủi ro** và ghi nhận **Chỉ quan sát** ở phần thực thi.
+Ảnh ngày 15/12/2026 ghi nhận một chu kỳ phân tích **26 lệnh** (22 Rule, 4 LLM, 0 Cache), thời gian phân tích **64,39 giây** và điểm rủi ro **100**. Agent đã thực thi cập nhật ba tệp mồi `backup_credentials`, `db_config` và `cloud_keys` với mã sự kiện lần lượt **194, 195 và 196**. Lý do nhận diện lệnh đọc tệp `db_config` được hiển thị bằng tiếng Việt. Ảnh không hiển thị ID phiên và mã chu kỳ; đây là lượt thực nghiệm riêng với chu kỳ 43,06 giây ngày 04/12 đã ghi trong báo cáo.
 
 ![Chu kỳ phân tích và kết quả của Agent](docs/demo/03-agent-cycle.webp)
 
@@ -740,7 +740,7 @@ Kịch bản từ [nhánh docs/demo-b1-b10](https://github.com/OmertosaxDuy/DACN
 
 - **Thực hiện:** Chọn B7 để kiểm thử hành vi khám phá trong lab và quan sát Agent.
 - **Đối chiếu:** Tab **Lệnh & telemetry** và kết quả phân loại trong **Phân tích Agent**, theo cùng session ID.
-- **Minh chứng đang có:** [Chu kỳ phân tích LLM với hành vi cloud_discovery](docs/demo/03-agent-cycle.webp).
+- **Minh chứng đang có:** [Chu kỳ phân tích kết hợp Rule và LLM, kết quả thực thi ba tệp mồi](docs/demo/03-agent-cycle.webp).
 - **Ảnh riêng cần tập hợp:** `docs/demo/07-discovery.png`.
 
 ### B8 · Decoy Routing — Chuyển vào SSH Decoy
