@@ -611,7 +611,21 @@ Qwen nhận telemetry của phiên Cowrie và chọn hành động bằng JSON c
 
 Trên Dashboard, mở **Phân tích Agent**, chọn phiên và chu kỳ mới. Phần **Quyết định của mô hình** hiển thị đề xuất, endpoint đã chọn và kết quả Validator. Phần **Lịch sử thực thi Tool API trong chu kỳ** ghi endpoint thực tế, trạng thái phản hồi và mã đối chiếu (nếu có). Mở **Deception timeline** để kiểm tra nội dung tệp mồi thay đổi theo mã sự kiện. Các chu kỳ lưu trước khi bổ sung instrumentation có thể chưa hiển thị endpoint thực tế.
 
-Dữ liệu phiên SSH là nguồn bằng chứng của mô hình để chọn hành động phòng thủ. Các ảnh thực nghiệm cập nhật tệp mồi đã có ở các phần dưới; minh chứng mới về endpoint thực tế cần chụp sau khi triển khai bản cập nhật.
+Dữ liệu phiên SSH là nguồn bằng chứng của mô hình để chọn hành động phòng thủ.
+
+### Minh chứng thực thi ngày 15/12/2026
+
+Phiên Cowrie `3fbde8a6d350` (IP nguồn `192.168.255.130`, mở lúc 23:48:15 theo giờ Việt Nam) ghi nhận Qwen3 1.7B chọn hành động cập nhật ba tệp mồi trong 12,387 giây. Validator chấp nhận đề xuất. Agent ánh xạ hành động đến `POST /deception-actions/update-artifact` và thực thi ba yêu cầu thành công:
+
+| Tệp mồi | Kết quả API | Mã sự kiện |
+| --- | --- | --- |
+| `db_config` | success | 198 |
+| `backup_credentials` | success | 199 |
+| `cloud_keys` | success | 200 |
+
+![Qwen đề xuất cập nhật và Agent thực thi ba yêu cầu Tool API thành công](docs/demo/qwen-tool-api-execution.webp)
+
+Minh chứng này xác nhận việc chọn hành động bằng mô hình, kiểm tra chính sách và thực thi Tool API với dữ liệu phiên SSH thật. Các mã sự kiện 198–200 thuộc lượt thử này; ảnh 03 ghi nhận lượt thử riêng với mã 194–196.
 
 ## Video demo
 
