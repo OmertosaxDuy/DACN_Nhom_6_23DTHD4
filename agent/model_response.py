@@ -189,7 +189,7 @@ def _ask(client, model, context, schema, *, retry=False, artifact_review=False):
                     "When several files have independent suspicious evidence, consider updating each "
                     "in the same cycle. Include distinct additional selected files in additional_artifacts. "
                     "Choose observe_only if uncertain. "
-                    "Give a brief evidence-based reason."
+                    "Write the reason in Vietnamese, based on observed evidence. Preserve all tool names, action values, artifact names and JSON field names exactly."
                 ),
             },
             {"role": "user", "content": json.dumps(context, ensure_ascii=False, separators=(",", ":"))},

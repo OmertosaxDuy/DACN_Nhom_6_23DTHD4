@@ -21,6 +21,8 @@ def summarize(result, src_ip, observation_seconds=None, analysis_seconds=None):
         row = {key: item.get(key) for key in (
             "command", "behaviors", "suspicious", "confidence", "reason",
             "classification_source", "cache_hit")}
+        if "reason_original" in item:
+            row["reason_original"] = item["reason_original"]
         source = row["classification_source"]
         bucket = ("cache" if row["cache_hit"] is True else
                   "rule" if source in {"literal_echo_rule", "known_decoy_read_rule",
