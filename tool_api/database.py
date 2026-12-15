@@ -14,31 +14,34 @@ def get_connection():
 def get_session_authentication_window(session_id, window_seconds=300, threshold=5):
     """Count failed logins across sessions of this IP before the selected session's last event."""
     with closing(get_connection()) as conn:
-        row = conn.execute("""
-            WITH target AS (
-                SELECT s.src_ip, COALESCE(
-                    (SELECT MAX(julianday(e.timestamp))
-                     FROM events e WHERE e.session_id = s.session_id),
-                    julianday(s.start_time)
-                ) AS anchor
-                FROM sessions s WHERE s.session_id = ?
-            )
-            SELECT target.src_ip, target.anchor, COUNT(l.id) AS failures
-            FROM target
-            LEFT JOIN login_attempts l
-                ON l.src_ip = target.src_ip AND l.success = 0
-                AND julianday(l.timestamp) >= target.anchor - ? / 86400.0
-                AND julianday(l.timestamp) <= target.anchor
-            GROUP BY target.src_ip, target.anchor
-        """, (session_id, window_seconds)).fetchone()
-    if row is None or row["anchor"] is None:
-        return None
+        session = conn.execute("""
+            SELECT src_ip, julianday(start_time) AS started
+            FROM sessions WHERE session_id = ?
+        """, (session_id,)).fetchone()
+        if session is None:
+            return None
+
+        last_event = conn.execute("""
+            SELECT MAX(julianday(timestamp))
+            FROM events WHERE session_id = ?
+        """, (session_id,)).fetchone()[0]
+        anchor = last_event if last_event is not None else session["started"]
+        if anchor is None:
+            return None
+
+        failures = conn.execute("""
+            SELECT COUNT(*)
+            FROM login_attempts
+            WHERE src_ip = ? AND success = 0
+              AND julianday(timestamp) >= ? - ? / 86400.0
+              AND julianday(timestamp) <= ?
+        """, (session["src_ip"], anchor, window_seconds, anchor)).fetchone()[0]
     return {
-        "src_ip": row["src_ip"],
+        "src_ip": session["src_ip"],
         "window_seconds": window_seconds,
-        "failed_attempts": row["failures"],
+        "failed_attempts": failures,
         "threshold": threshold,
-        "detected": row["failures"] >= threshold,
+        "detected": failures >= threshold,
     }
 
 
