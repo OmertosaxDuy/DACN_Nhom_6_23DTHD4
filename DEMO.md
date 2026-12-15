@@ -610,6 +610,26 @@ Mở Dashboard, chọn đúng phiên Cowrie và mở tab **Phân tích Agent**. 
 
 Để minh chứng việc tự chọn công cụ, dùng một lượt lab có tên công cụ thật trong mục truy vấn bổ sung và có trạng thái hoàn thành. Video hiện tại là bằng chứng cho phiên lab và các lần cập nhật tệp trong bản đã quay.
 
+### Kiểm thử có kiểm soát lựa chọn công cụ của Qwen (15/12/2026)
+
+Phiên Cowrie `db93e7158b9c`, IP nguồn `192.168.255.130`, chu kỳ `e281e5d8` (14:16:02 giờ Việt Nam). Mô hình `qwen3:1.7b` lựa chọn công cụ đọc bằng chứng trong số `check_bruteforce` và `get_decoy_activity`.
+
+| Nội dung | Kết quả |
+| --- | --- |
+| Công cụ được Qwen chọn | `check_bruteforce` |
+| Lý do truy vấn | Phiên đăng nhập root đã thành công, thông tin về brute force chưa được ghi nhận trong quan sát ban đầu; mô hình cần đối chiếu bằng chứng. |
+| Trạng thái truy vấn | `completed` |
+| Dữ liệu Tool API trả về | `bruteforce_detected=true`, `failed_ssh_attempts=605` (tích lũy theo IP, không phải số lượt thất bại riêng của phiên) |
+| Đề xuất cuối | `update_artifact`, tệp `db_config` |
+| Validator | `accepted` (đối chiếu log Terminal cùng lượt kiểm thử) |
+| Điểm rủi ro | 40 (medium) |
+| Thời gian lựa chọn phản hồi | 2,813 giây |
+| Thực thi | Chưa thực thi, `EXECUTE_ACTIONS=False` |
+
+![Dashboard ghi nhận Qwen lựa chọn check_bruteforce, kết quả truy vấn và đề xuất cập nhật db_config trong chu kỳ kiểm thử e281e5d8](docs/demo/qwen-tool-selection-controlled.webp)
+
+**Phạm vi minh chứng:** Trong lượt kiểm thử này, đầu ra bước đầu được giới hạn ở hành động `read_evidence` để đánh giá khả năng lựa chọn giữa hai công cụ; tên công cụ và lý do do Qwen sinh ra. Tool API đọc dữ liệu lab thực tế, sau đó mô hình tiếp tục đưa ra đề xuất và Validator kiểm tra. Lượt kiểm thử tắt thực thi và không cập nhật tệp mồi. Minh chứng xác nhận khả năng lựa chọn, sử dụng công cụ và xử lý kết quả trong điều kiện có kiểm soát; việc mô hình tự quyết định có truy vấn bổ sung trong chế độ vận hành tự nhiên cần minh chứng riêng.
+
 ## Video demo
 
 [Xem video demo DACN trên YouTube](https://youtu.be/zk3xCTRDRx8)
