@@ -385,7 +385,6 @@ def get_session_activity(
             compact_event(event)
             for event in events[:event_limit]
         ],
-        "authentication_window": recent_data.get("authentication_window"),
     }
 
 def get_decoy_activity(
@@ -472,7 +471,7 @@ def build_observation(
         event_limit = NORMAL_RECENT_EVENTS
         decoy_limit = NORMAL_DECOY_EVENTS
 
-    bruteforce = {} if model_driven else check_bruteforce(src_ip)
+    bruteforce = {}
     sessions = (
         {"session_count": None, "root_session_count": None, "recent_sessions": []}
         if model_driven and preferred_session_id
@@ -493,19 +492,7 @@ def build_observation(
              event_limit,
         )
 
-    try:
-        decoy = {} if model_driven else get_decoy_activity(
-            src_ip,
-            decoy_limit,
-        )
-    except requests.RequestException as exc:
-        decoy = {
-            "src_ip": src_ip,
-            "error": str(exc),
-            "event_count": 0,
-            "recent_events": [],
-        }
-
+    decoy = {}
     derived_facts = {
         "bruteforce_detected": bool(
             bruteforce.get("detected", False)
@@ -539,12 +526,7 @@ def build_observation(
            ):
                recent_failed += 1
 
-       auth_window = activity.get("authentication_window")
-       if isinstance(auth_window, dict) and auth_window.get("src_ip") == src_ip:
-           recent_failed = auth_window["failed_attempts"]
        derived_facts["recent_failed_ssh_attempts"] = recent_failed
-       if recent_failed >= 5:
-           derived_facts["bruteforce_detected"] = True
 
        command_count = activity.get(
             "command_count",

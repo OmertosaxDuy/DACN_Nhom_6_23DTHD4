@@ -11,40 +11,6 @@ def get_connection():
     return conn
 
 
-def get_session_authentication_window(session_id, window_seconds=300, threshold=5):
-    """Count failed logins across sessions of this IP before the selected session's last event."""
-    with closing(get_connection()) as conn:
-        session = conn.execute("""
-            SELECT src_ip, julianday(start_time) AS started
-            FROM sessions WHERE session_id = ?
-        """, (session_id,)).fetchone()
-        if session is None:
-            return None
-
-        last_event = conn.execute("""
-            SELECT MAX(julianday(timestamp))
-            FROM events WHERE session_id = ?
-        """, (session_id,)).fetchone()[0]
-        anchor = last_event if last_event is not None else session["started"]
-        if anchor is None:
-            return None
-
-        failures = conn.execute("""
-            SELECT COUNT(*)
-            FROM login_attempts
-            WHERE src_ip = ? AND success = 0
-              AND julianday(timestamp) >= ? - ? / 86400.0
-              AND julianday(timestamp) <= ?
-        """, (session["src_ip"], anchor, window_seconds, anchor)).fetchone()[0]
-    return {
-        "src_ip": session["src_ip"],
-        "window_seconds": window_seconds,
-        "failed_attempts": failures,
-        "threshold": threshold,
-        "detected": failures >= threshold,
-    }
-
-
 def get_session(session_id):
     conn = get_connection()
 

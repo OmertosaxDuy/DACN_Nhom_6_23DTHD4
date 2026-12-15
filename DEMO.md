@@ -611,7 +611,7 @@ Qwen nhận telemetry của phiên Cowrie và chọn hành động bằng JSON c
 
 Trên Dashboard, mở **Phân tích Agent**, chọn phiên và chu kỳ mới. Phần **Quyết định của mô hình** hiển thị đề xuất, endpoint đã chọn và kết quả Validator. Phần **Lịch sử thực thi Tool API trong chu kỳ** ghi endpoint thực tế, trạng thái phản hồi và mã đối chiếu (nếu có). Mở **Deception timeline** để kiểm tra nội dung tệp mồi thay đổi theo mã sự kiện. Các chu kỳ lưu trước khi bổ sung instrumentation có thể chưa hiển thị endpoint thực tế.
 
-Dữ liệu nhận diện brute-force và telemetry dịch vụ vẫn phục vụ thu thập bằng chứng. Mô hình tập trung chọn hành động phòng thủ. Các ảnh thực nghiệm cập nhật tệp mồi đã có ở các phần dưới; minh chứng mới về endpoint thực tế cần chụp sau khi triển khai bản cập nhật.
+Dữ liệu phiên SSH là nguồn bằng chứng của mô hình để chọn hành động phòng thủ. Các ảnh thực nghiệm cập nhật tệp mồi đã có ở các phần dưới; minh chứng mới về endpoint thực tế cần chụp sau khi triển khai bản cập nhật.
 
 ## Video demo
 

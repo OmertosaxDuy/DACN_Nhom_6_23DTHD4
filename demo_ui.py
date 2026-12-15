@@ -592,7 +592,6 @@ def render_dashboard():
         commands = api.get(f"/sessions/{segment(sid)}/commands").get("commands", [])
         events = api.get(f"/sessions/{segment(sid)}/events").get("events", [])
         history = api.get(f"/sessions/{segment(sid)}/deception-history").get("events", [])
-        auth_window = api.get(f"/sessions/{segment(sid)}/recent?limit=1").get("authentication_window")
     except ValueError as error:
         st.error(str(error))
         return
@@ -609,18 +608,6 @@ def render_dashboard():
     closed = any(row.get("event_type") == "session_end" for row in events)
     st.caption(f"IP {src_ip} · Phiên {sid} · {len(commands)} lệnh · {len(history)} sự kiện deception · "
                f"{'Đã đóng' if closed else 'Chưa thấy sự kiện đóng phiên'}")
-    if auth_window and auth_window.get("src_ip") == src_ip:
-        failures = auth_window["failed_attempts"]
-        window_minutes = auth_window["window_seconds"] / 60
-        message = (
-            f"IP {src_ip} · {failures} lần đăng nhập SSH thất bại "
-            f"trong {window_minutes:g} phút trước mốc cuối của phiên"
-        )
-        if auth_window.get("detected"):
-            st.warning("Phát hiện dấu hiệu brute-force · " + message)
-        else:
-            st.caption(message)
-
     if presentation_mode:
         latest = cycles[-1] if cycles else {}
         render_model_response(latest, verified_artifact_ids)
