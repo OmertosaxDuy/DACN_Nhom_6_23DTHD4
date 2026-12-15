@@ -22,6 +22,7 @@ from database import (
     get_statistics,  
     detect_bruteforce,
     get_recent_activity,
+    get_session_authentication_window,
     save_deception_event,
     get_deception_history,
     get_artifact_snapshot,
@@ -310,6 +311,7 @@ def recent_activity(session_id: str, limit: int = 10):
         "session_id": session_id,
         "event_count": len(events),
         "events": events,
+        "authentication_window": get_session_authentication_window(session_id),
     }
 
 @app.post(

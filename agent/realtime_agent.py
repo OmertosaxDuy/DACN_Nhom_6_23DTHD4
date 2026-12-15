@@ -353,6 +353,7 @@ def main():
                    )
                 if command_count > 0:
                     decision = agent_result["decision"]
+                    facts = agent_result["observation"]["derived_facts"]
                     risk_score = decision["risk_score"]
                     risk_level = decision["routing_risk_level"]
                     route = decision["route"]
@@ -384,6 +385,13 @@ def main():
                     risk_score = routing.risk_score
                     risk_level = routing.risk_level
                     route = routing.route
+
+                if facts.get("recent_failed_ssh_attempts", 0) >= 5:
+                    print(
+                        f"[BRUTE_FORCE] src_ip={ATTACKER_IP} session={session_id} "
+                        f"recent_failed_ssh={facts['recent_failed_ssh_attempts']}",
+                        flush=True,
+                    )
 
                 routing_state = update_routing_state(
                     src_ip=ATTACKER_IP,

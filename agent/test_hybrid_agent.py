@@ -384,6 +384,7 @@ def get_session_activity(
             compact_event(event)
             for event in events[:event_limit]
         ],
+        "authentication_window": recent_data.get("authentication_window"),
     }
 
 def get_decoy_activity(
@@ -537,9 +538,12 @@ def build_observation(
            ):
                recent_failed += 1
 
-       derived_facts[
-           "recent_failed_ssh_attempts"
-       ] = recent_failed
+       auth_window = activity.get("authentication_window")
+       if isinstance(auth_window, dict) and auth_window.get("src_ip") == src_ip:
+           recent_failed = auth_window["failed_attempts"]
+       derived_facts["recent_failed_ssh_attempts"] = recent_failed
+       if recent_failed >= 5:
+           derived_facts["bruteforce_detected"] = True
 
        command_count = activity.get(
             "command_count",
