@@ -246,9 +246,9 @@ class AnalysisAgent:
 
     def _chat_with_budget(self, **kwargs):
         options = dict(kwargs.get("options") or {})
-        options["num_predict"] = 512
+        options["num_predict"] = 2048
         kwargs["options"] = options
-        kwargs["think"] = False
+       # kwargs["think"] = False
 
         started = time.perf_counter()
         try:
@@ -260,16 +260,12 @@ class AnalysisAgent:
         if response.get("done_reason") == "length":
             print(
                 "[ANALYSIS RETRY] Token limit reached; "
-                "retrying once with num_predict=2048 and think=False",
+                "retrying once with think=False",
                 flush=True,
             )
-            kwargs["options"] = dict(options, num_predict=2048)
-            started = time.perf_counter()
-            try:
-                response = self.llm_client.chat(**kwargs)
-            finally:
-                elapsed = time.perf_counter() - started
-                print(f"[LLM TIMING] retry elapsed={elapsed:.3f}s", flush=True)
+
+            kwargs["think"] = False
+            response = self.llm_client.chat(**kwargs)
 
             if response.get("done_reason") == "length":
                 raise ValueError(
@@ -774,7 +770,7 @@ as behavior names.
                     "content": prompt,
                 }
             ],
-            think=False,
+            think=True,
             format={
                 "type": "object",
                 "properties": {
