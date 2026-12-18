@@ -652,8 +652,15 @@ Rules:
 - Identity and login/session queries belong to account_discovery; OS and
   process queries belong to system_discovery; interface and connection
   queries belong to network_discovery. A behavior can be non-suspicious.
-- A demo verification marker is an ordinary file unless identified as a
-  configured decoy. A command tells you what was requested, not its result.
+- Classify ordinary file reads as file_discovery. A plain cat of an
+  ordinary file is not system_discovery or execution; use a more specific
+  discovery label only when the read targets that type of information.
+- A standalone literal echo or printf redirected to an ordinary file in
+  /tmp is file_write, suspicious=false, unless the operation provides
+  concrete evidence of a security-sensitive action. Reading a plain marker
+  file in /tmp with cat is file_discovery, suspicious=false. Do not infer
+  execution, secret contents, or malicious intent from the path or name.
+- A command tells you what was requested, not its result.
 - An outbound file transfer is not download_attempt. Describe the request
   without inventing a behavior label or asserting that the transfer succeeded.
 - Writing a preview file does not install persistence.
@@ -679,7 +686,9 @@ Rules:
   and scheduled task configuration.
 - crontab -l lists scheduled tasks: use system_discovery.
   It does not access a database or install persistence.
-- file_discovery means listing or searching filesystem entries.
+- file_discovery includes listing, searching, and ordinary file reads.
+  Inspecting metadata with ls -l does not read file contents. A sensitive
+  filename alone is insufficient to mark metadata listing suspicious.
 
 - File-operation distinctions:
   Creating, writing, deleting, or removing a file/directory is not
@@ -688,7 +697,11 @@ Rules:
   credential_discovery: distinguish reading/searching from deletion.
   Evaluate other actual operations in compound commands separately.
 - Examples for standalone operations:
-  printf 'hello' > /tmp/example.txt => behaviors=["file_write"]
+  echo TEST-MARKER > /tmp/check_marker => behaviors=["file_write"], suspicious=false
+  cat /tmp/check_marker => behaviors=["file_discovery"], suspicious=false
+  cat /srv/archive/manifest.txt => behaviors=["file_discovery"], suspicious=false
+  ls -la /root/backup_credentials.txt => behaviors=["file_discovery"], suspicious=false
+  printf 'hello' > /tmp/example.txt => behaviors=["file_write"], suspicious=false
   rm -f /tmp/example.txt => behaviors=["file_deletion"]
   rmdir /tmp/example_dir => behaviors=["file_deletion"]
   ls -la /tmp => behaviors=["file_discovery"]
