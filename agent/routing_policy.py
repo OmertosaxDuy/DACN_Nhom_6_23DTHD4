@@ -21,46 +21,20 @@ def should_pin_to_honeypot(route: str, risk_level: str, command_rows: list[dict]
 def calculate_risk_score(
     derived_facts: dict,
 ) -> int:
-    score = 0
+    behavior_points = {
+        "system_discovery": 5,
+        "account_discovery": 5,
+        "network_discovery": 5,
+        "file_discovery": 5,
+        "database_discovery": 40,
+        "credential_discovery": 40,
+        "cloud_discovery": 40,
+        "download_attempt": DOWNLOAD_ATTEMPT_POINTS,
+    }
+    detected_behaviors = set(derived_facts.get("detected_behaviors") or ())
+    score = sum(behavior_points.get(behavior, 0) for behavior in detected_behaviors)
+    return min(score, 100)
 
-    recent_failed_ssh = derived_facts.get(
-        "recent_failed_ssh_attempts",
-        0,
-    )
-
-    if recent_failed_ssh >= 20:
-        score += 40
-    elif recent_failed_ssh >= 5:
-        score += 20
-
-    if derived_facts.get(
-       "nmap_http_probe_detected"
-    ) is True:
-       score += 20
-
-    detected_behaviors = set(
-        derived_facts.get(
-            "detected_behaviors",
-            []
-        )
-    )
-
-    if "database_discovery" in detected_behaviors:
-        score += 40
-
-    if "credential_discovery" in detected_behaviors:
-        score += 40
-
-    if "cloud_discovery" in detected_behaviors:
-        score += 40
-
-    if "download_attempt" in detected_behaviors:
-        score += DOWNLOAD_ATTEMPT_POINTS
-    
-    return min(
-        score,
-        100,
-    )
 
 def decide_route(
     derived_facts: dict,
