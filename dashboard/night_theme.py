@@ -174,6 +174,63 @@ _STYLES = """
     -webkit-text-fill-color: var(--mm-ink);
 }
 
+/* Streamlit can keep light widget surfaces even with our dark app backdrop.
+   Set both the surface and text colour for alerts, expanders and inputs. */
+.stApp [data-testid="stAlert"],
+.stApp [data-testid="stAlert"] > div,
+.stApp [data-testid="stAlert"] [data-baseweb="notification"],
+.stApp [data-testid="stAlert"] [data-testid="stAlertContainer"],
+.stApp [data-testid="stAlert"] [role="alert"] {
+    background: #10283e !important;
+    color: var(--mm-ink) !important;
+    border-color: var(--mm-border) !important;
+}
+.stApp [data-testid="stAlert"] [data-testid="stMarkdownContainer"],
+.stApp [data-testid="stAlert"] [data-testid="stMarkdownContainer"] p,
+.stApp [data-testid="stAlert"] [data-testid="stMarkdownContainer"] li {
+    color: var(--mm-ink) !important;
+}
+.stApp [data-testid="stAlert"] a {
+    color: var(--mm-blue) !important;
+    text-decoration: underline;
+}
+
+.stApp [data-testid="stExpander"] details,
+.stApp [data-testid="stExpander"] summary {
+    background: #10243a !important;
+    color: var(--mm-ink) !important;
+    border-color: var(--mm-border) !important;
+}
+.stApp [data-testid="stExpander"] summary p,
+.stApp [data-testid="stExpander"] summary span {
+    color: var(--mm-ink) !important;
+}
+.stApp [data-testid="stExpander"] summary:hover,
+.stApp [data-testid="stExpander"] summary:focus-visible {
+    background: #1b3852 !important;
+}
+
+.stApp [data-testid="stTextInputRootElement"],
+.stApp [data-testid="stTextInput"] [data-baseweb="base-input"],
+.stApp [data-testid="stTextInput"] input,
+.stApp [data-baseweb="select"] > div,
+.stApp [data-baseweb="select"] > div > div {
+    background: var(--mm-side) !important;
+    color: var(--mm-ink) !important;
+}
+.stApp [data-testid="stTextInput"] input::placeholder,
+.stApp [data-baseweb="select"] input::placeholder {
+    color: var(--mm-muted) !important;
+    -webkit-text-fill-color: var(--mm-muted);
+    opacity: 1;
+}
+.stApp [data-testid="stTextInput"] input:disabled,
+.stApp [data-baseweb="select"] [aria-disabled="true"] {
+    color: var(--mm-muted) !important;
+    -webkit-text-fill-color: var(--mm-muted);
+    opacity: 1;
+}
+
 /* Keyed container for the Điều phối IP admin field. */
 .stApp .st-key-mang_moi_admin_token [data-testid="stWidgetLabel"] p {
     color: var(--mm-muted) !important;
