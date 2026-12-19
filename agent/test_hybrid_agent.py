@@ -4,7 +4,6 @@ import time
 from typing import Any
 from typing import Literal, Union
 from functools import partial
-from secrets import token_urlsafe
 from pydantic import BaseModel, RootModel, Field
 from ollama import Client
 import requests
@@ -18,31 +17,32 @@ from agent.observation_agent import ObservationAgent
 from agent.analysis_agent import AnalysisAgent
 from agent.decision_agent import DecisionAgent
 from agent.action_agent import ActionAgent
-from agent.model_response import ARTIFACT_BEHAVIORS, choose_honeypot_response
+from agent.artifact_content import render_artifact
+from agent.model_response import ACTION_ENDPOINTS, ARTIFACT_BEHAVIORS, choose_honeypot_response
 from agent.routing_policy import decide_route
-from agent.routing_policy import should_pin_to_honeypot
 from pathlib import Path
 from dotenv import dotenv_values
 # =========================
 # Configuration
 # =========================
 console = Console()
-TOOL_API_BASE_URL = "http://localhost:8000"
-API_KEY = (
-    os.environ.get("TOOL_API_KEY")
-    or dotenv_values(
-        Path(__file__).resolve().parent.parent / ".env"
-    ).get("TOOL_API_KEY")
-)
+project_env = dotenv_values(Path(__file__).resolve().parent.parent / ".env")
+
+
+def agent_setting(name: str, default: str = "") -> str:
+    return os.environ.get(name) or project_env.get(name) or default
+
+
+TOOL_API_BASE_URL = agent_setting("TOOL_API_BASE_URL", "http://localhost:8000").rstrip("/")
+API_KEY = agent_setting("TOOL_API_KEY")
 
 if not API_KEY:
     raise RuntimeError(
         "TOOL_API_KEY is missing or empty in environment and .env"
     )
 
-MODEL_NAME = "qwen3:1.7b"
-
-OLLAMA_HOST = "http://192.168.255.1:11434"
+MODEL_NAME = agent_setting("OLLAMA_MODEL", "qwen3:1.7b")
+OLLAMA_HOST = agent_setting("OLLAMA_HOST", "http://192.168.255.1:11434")
 
 ollama_client = Client(
     host=OLLAMA_HOST
@@ -191,6 +191,7 @@ def get_monitoring_state(src_ip: str) -> dict:
             "src_ip": src_ip,
             "active": False,
             "level": "normal",
+            "state_available": False,
         }
 
 def get_adaptation_state(
@@ -470,7 +471,7 @@ def build_observation(
         event_limit = NORMAL_RECENT_EVENTS
         decoy_limit = NORMAL_DECOY_EVENTS
 
-    bruteforce = {} if model_driven else check_bruteforce(src_ip)
+    bruteforce = {}
     sessions = (
         {"session_count": None, "root_session_count": None, "recent_sessions": []}
         if model_driven and preferred_session_id
@@ -491,19 +492,7 @@ def build_observation(
              event_limit,
         )
 
-    try:
-        decoy = {} if model_driven else get_decoy_activity(
-            src_ip,
-            decoy_limit,
-        )
-    except requests.RequestException as exc:
-        decoy = {
-            "src_ip": src_ip,
-            "error": str(exc),
-            "event_count": 0,
-            "recent_events": [],
-        }
-
+    decoy = {}
     derived_facts = {
         "bruteforce_detected": bool(
             bruteforce.get("detected", False)
@@ -537,9 +526,7 @@ def build_observation(
            ):
                recent_failed += 1
 
-       derived_facts[
-           "recent_failed_ssh_attempts"
-       ] = recent_failed
+       derived_facts["recent_failed_ssh_attempts"] = recent_failed
 
        command_count = activity.get(
             "command_count",
@@ -997,6 +984,7 @@ def prepare_artifact_adaptation(
             "artifact": artifact,
             "behavior": behavior,
             "last_index": relevant[-1][0],
+            "has_suspicious_evidence": any(item["suspicious"] is True for _, item in relevant),
             "evidence": evidence,
             "fingerprint": fingerprint,
             "state": state,
@@ -1010,6 +998,7 @@ def prepare_artifact_adaptation(
         item["artifact"]: {
             "fingerprint": item["fingerprint"],
             "adaptation_evidence_v2": item["evidence"],
+            "has_suspicious_evidence": item["has_suspicious_evidence"],
             **item["state"],
         }
         for item in candidates
@@ -1164,40 +1153,31 @@ def build_deception_content(
     artifact_name: str,
     session_id: str,
 ) -> str:
-    decoy_secret = f"decoy_{token_urlsafe(18)}"
-    if artifact_name == "db_config":
-        return (
-            "DB_HOST=db-prod.internal.local\n"
-            "DB_PORT=3306\n"
-            "DB_NAME=customer_portal\n"
-            "DB_USER=app_backup\n"
-            f"DB_PASSWORD={decoy_secret}\n"
-        )
+    # The Tool API records the session ID and fingerprint in the event history.
+    return render_artifact(artifact_name, include_manifest=True)
 
-    templates = {
-        "backup_credentials": (
-            "BACKUP_HOST=backup.internal.local\n"
-            "BACKUP_USER=svc_backup\n"
-            f"BACKUP_PASSWORD={decoy_secret}\n"
-            "BACKUP_PATH=/srv/archive/nightly\n"
-        ),
-        "cloud_keys": (
-            "ACCESS_KEY_ID=AKIAFAKEDECOY2026\n"
-            f"SECRET_ACCESS_KEY={decoy_secret}\n"
-            "REGION=ap-southeast-1\n"
-            "BUCKET=company-backup-prod\n"
-        ),
-    }
+def post_defensive_action(action: str, payload: dict) -> dict:
+    endpoint = ACTION_ENDPOINTS[action]
+    call = {"method": "POST", "path": endpoint}
+    try:
+        result = api_post(endpoint, payload)
+    except requests.RequestException:
+        call["response_status"] = "request_failed"
+        return {"status": "error", "action": action, "api_call": call,
+                "detail": "Tool API request failed"}
 
-    content = templates[artifact_name]
+    if not isinstance(result, dict):
+        call["response_status"] = "invalid_response"
+        return {"status": "error", "action": action, "api_call": call,
+                "detail": "Unexpected API response format"}
 
-    if artifact_name == "backup_credentials":
-        content += (
-            "BACKUP_MANIFEST=/srv/archive/nightly/manifest.txt\n"
-            f"DECEPTION_SESSION={session_id}\n"
-        )
+    response_status = result.get("status")
+    call["response_status"] = response_status
+    status = "executed" if response_status == "success" else "error"
+    if response_status in {"already_applied", "unchanged"}:
+        status = response_status
+    return {"status": status, "action": action, "result": result, "api_call": call}
 
-    return content
 
 def execute_decision(
     decision: dict,
@@ -1221,16 +1201,7 @@ def execute_decision(
 
         }
 
-        result = api_post(
-            "/monitoring/increase",
-            payload,
-        )
-
-        return {
-            "status": "executed",
-            "action": action,
-            "result": result,
-        }
+        return post_defensive_action(action, payload)
 
     if action == "update_artifact":
         if not session_id:
@@ -1260,42 +1231,7 @@ def execute_decision(
             "evidence_fingerprint": evidence_fingerprint,
         }
 
-        result = api_post(
-            "/deception-actions/update-artifact",
-            payload,
-        )
-
-        if not isinstance(result, dict):
-            return {
-                "status": "error",
-                "action": action,
-                "artifact_name": artifact_name,
-                "detail": "Unexpected API response format",
-            }
-
-        if result.get("status") in ("already_applied", "unchanged"):
-            return {
-                "status": result["status"],
-                "action": action,
-                "artifact_name": artifact_name,
-                "result": result,
-            }
-
-        if result.get("status") != "success":
-            return {
-                "status": "error",
-                "action": action,
-                "artifact_name": artifact_name,
-                "detail": "API did not confirm artifact update",
-                "result": result,
-            }
-
-        return {
-            "status": "executed",
-            "action": action,
-            "artifact_name": artifact_name,
-            "result": result,
-        }
+        return dict(post_defensive_action(action, payload), artifact_name=artifact_name)
 
     return {
         "status": "blocked",
@@ -1307,27 +1243,6 @@ def execute_decision(
 # One agent cycle
 # =========================
 
-def summarize_authentication_evidence(src_ip):
-    report = check_bruteforce(src_ip)
-    return {
-        "bruteforce_detected": report.get("detected") is True,
-        "failed_ssh_attempts": report.get("failed_attempts", 0),
-    }
-
-
-def summarize_decoy_evidence(src_ip, limit):
-    report = get_decoy_activity(src_ip, limit)
-    probe = next((
-        event for event in report["recent_events"]
-        if isinstance(event, dict) and event.get("service") == "http"
-        and "Nmap Scripting Engine" in (event.get("payload_preview") or "")
-    ), None)
-    return {
-        "nmap_http_probe_detected": probe is not None,
-        "nmap_http_probe_port": probe.get("dst_port") if probe is not None else None,
-    }
-
-
 def decide_model_response(src_ip, observation, analysis):
     session_id = observation["sessions"]["latest_root_session_id"]
     prepare_artifact_adaptation(observation, analysis, session_id, select_candidate=False)
@@ -1335,13 +1250,14 @@ def decide_model_response(src_ip, observation, analysis):
     eligible = {
         name: ARTIFACT_BEHAVIORS[name]
         for name, state in candidates.items()
-        if not state["same_evidence_already_adapted"] and session_id
+        if session_id and state["has_suspicious_evidence"] and not state["same_evidence_already_adapted"]
     }
     facts = analysis["facts"]
     monitoring = observation["monitoring"]
     context = {
         "monitoring_active": monitoring.get("active", False),
         "monitoring_level": monitoring.get("level"),
+        "monitoring_known": monitoring.get("state_available", True),
         "bruteforce_detected": facts.get("bruteforce_detected", False),
         "nmap_http_probe_detected": facts.get("nmap_http_probe_detected", False),
         "successful_root_login": facts.get("successful_root_login", False),
@@ -1352,41 +1268,24 @@ def decide_model_response(src_ip, observation, analysis):
             for row in analysis["command_analysis"][-12:]
         ],
     }
-    trace = choose_honeypot_response(ollama_client, MODEL_NAME, context, {
-        "check_bruteforce": partial(summarize_authentication_evidence, src_ip),
-        "get_decoy_activity": partial(
-            summarize_decoy_evidence, src_ip, observation["collection_limits"]["decoy_events"],
-        ),
-    })
-    for call in trace["tool_calls"]:
-        if call["status"] == "completed":
-            observation["derived_facts"].update(call["facts"])
-            facts.update(call["facts"])
+    trace = choose_honeypot_response(ollama_client, MODEL_NAME, context)
 
-    routing = decide_route(facts)
     proposal = trace["proposal"] or {}
     action = proposal.get("action", "observe_only")
     artifact = proposal.get("artifact_name")
-    evidence = analysis.get("evidence") or ["Cowrie session telemetry"]
     reason = trace.get("policy_reason") or proposal.get("reason") or "No usable model proposal"
-    use_pin_policy = (
-        bool(eligible)
-        and should_pin_to_honeypot(routing.route, routing.risk_level, analysis["command_analysis"])
-        and (action != "update_artifact" or artifact not in eligible)
-    )
-    if use_pin_policy:
-        action = "update_artifact"
-        artifact = next(iter(eligible))
-        reason = f"Phiên đủ điều kiện ghim IP có bằng chứng chưa áp dụng cho tệp mồi {artifact}."
-        trace["pin_policy_reason"] = reason
 
+    routing = decide_route(facts)
+    evidence = analysis.get("evidence") or ["Cowrie session telemetry"]
     rejected = None
-    if not use_pin_policy and not proposal and not trace.get("policy_reason"):
-        rejected = "Model or evidence lookup failed"
-    elif action == "update_artifact" and artifact not in eligible:
+    if not trace["proposal"] and not trace.get("policy_reason"):
+        rejected = "Mô hình chưa đưa ra đề xuất hợp lệ"
+    elif action == "update_artifact" and (
+        artifact not in eligible or not set(proposal.get("additional_artifacts", [])).issubset(eligible)
+    ):
         rejected = "Artifact lacks eligible evidence, session context, or was already applied"
     elif action == "increase_monitoring" and (
-        not monitoring.get("active") or monitoring.get("level") != "normal"
+        monitoring.get("state_available") is False or monitoring.get("level") != "normal"
         or not any(facts.get(key) for key in (
             "bruteforce_detected", "successful_root_login", "nmap_http_probe_detected",
         ))
@@ -1423,17 +1322,11 @@ def decide_model_response(src_ip, observation, analysis):
     return decision, trace
 
 
-def execute_artifact_cycle(actor, decision, src_ip, session_id, observation):
-    """Update each eligible decoy against its per-file evidence in this session."""
-    candidates = observation.get("artifact_adaptation_states", {})
+def execute_artifact_cycle(actor, decision, src_ip, session_id, observation, additional_artifacts):
+    """Apply the model's selected files against each file's own evidence."""
+    candidates = observation["artifact_adaptation_states"]
     first = decision["action_params"]["artifact_name"]
-    artifacts = [first]
-    artifacts.extend(
-        name for name in ARTIFACT_BEHAVIORS
-        if name != first
-        and name in candidates
-        and not candidates[name]["same_evidence_already_adapted"]
-    )
+    artifacts = [first, *additional_artifacts]
 
     results = []
     for name in artifacts:
@@ -1596,9 +1489,10 @@ def run_agent_cycle(
     proposal = model_trace["proposal"] or {}
     print(
         f"[MODEL RESPONSE] session={preferred_session_id or observation['sessions']['latest_root_session_id']} "
-        f"tools={','.join(item['tool'] for item in model_trace['tool_calls']) or '-'} "
+        f"selected_api={(model_trace.get('selected_api') or {}).get('path', '-')} "
         f"proposed_action={proposal.get('action', '-')} "
         f"artifact={proposal.get('artifact_name', '-')} "
+        f"additional_artifacts={','.join(proposal.get('additional_artifacts', [])) or '-'} "
         f"validation={model_trace['validation']['status']}",
         flush=True,
     )
@@ -1804,11 +1698,11 @@ def run_agent_cycle(
         )
         try:
             if (update_all_artifacts and latest_session_id
-                    and decision["recommended_action"] == "update_artifact"
-                    and should_pin_to_honeypot(
-                        decision["route"], decision["routing_risk_level"], analysis["command_analysis"],
-                    )):
-                action_result = execute_artifact_cycle(actor, decision, src_ip, latest_session_id, observation)
+                    and decision["recommended_action"] == "update_artifact"):
+                action_result = execute_artifact_cycle(
+                    actor, decision, src_ip, latest_session_id, observation,
+                    proposal.get("additional_artifacts", []),
+                )
             else:
                 action_result = actor.act(
                     decision=decision, src_ip=src_ip, session_id=latest_session_id,
@@ -1896,7 +1790,7 @@ def run_agent_cycle(
        "analysis": analysis,
        "observation": observation,
        "action_result": action_result,
-       "model_response": None if model_trace.get("policy_reason") else model_trace,
+       "model_response": model_trace,
     }, src_ip=src_ip, observation_seconds=locals().get('observation_elapsed'), analysis_seconds=locals().get('analysis_elapsed'))
 
 # =========================

@@ -21,6 +21,8 @@ def summarize(result, src_ip, observation_seconds=None, analysis_seconds=None):
         row = {key: item.get(key) for key in (
             "command", "behaviors", "suspicious", "confidence", "reason",
             "classification_source", "cache_hit")}
+        if "reason_original" in item:
+            row["reason_original"] = item["reason_original"]
         source = row["classification_source"]
         bucket = ("cache" if row["cache_hit"] is True else
                   "rule" if source in {"literal_echo_rule", "known_decoy_read_rule",
@@ -45,10 +47,13 @@ def summarize(result, src_ip, observation_seconds=None, analysis_seconds=None):
                       "artifacts": [
                           {"artifact_name": item["artifact_name"], "status": item["status"],
                            "action": item.get("action"),
+                           "api_call": item.get("api_call"),
                            "event_id": (item.get("result") or {}).get("event_id")}
                           for item in action.get("artifact_results", [])
                       ],
                       "status": action.get("status", "not_executed"),
+                      "api_call": action.get("api_call"),
+                      "monitoring_id": ((action.get("result") or {}).get("result") or {}).get("id") if action.get("action") == "increase_monitoring" else None,
                       "action": action.get("action"),
                       "artifact_name": action.get("artifact_name"),
                       "session_id": (action.get("result") or {}).get("session_id"),

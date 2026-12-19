@@ -1,3 +1,7 @@
+import sys
+from ipaddress import ip_address
+from agent.test_hybrid_agent import agent_setting
+import sqlite3
 import time
 import requests
 import traceback
@@ -11,16 +15,19 @@ from agent.test_hybrid_agent import (
     run_agent_cycle,
 )
 
+from dashboard.progress import track_analysis
+from gateway.demo_pins import pin_ip
+
 from agent.routing_policy import (
     decide_route,
 )
 
 from gateway.routing_state import (
+    reconcile_closed_sessions,
     update_routing_state,
 )
 
-ATTACKER_IP = "192.168.255.130"
-COWRIE_SOURCE_IP = "172.18.0.1"
+ATTACKER_IP = str(ip_address(agent_setting("DACN_AGENT_SOURCE_IP", "192.168.255.130")))
 POLL_INTERVAL = 2
 
 
@@ -61,33 +68,8 @@ def update_agent_run_status(
         },
     )
 
-def get_latest_session(src_ip: str) -> dict | None:
-    data = api_get(
-        f"/ips/{src_ip}/sessions"
-    )
-
-    sessions = data.get("sessions", [])
-
-    if not sessions:
-        return None
-
-    # Không phụ thuộc hoàn toàn vào thứ tự API trả về.
-    # Chọn session có start_time mới nhất.
-    valid_sessions = [
-        session
-        for session in sessions
-        if session.get("session_id")
-    ]
-
-    if not valid_sessions:
-        return None
-
-    return max(
-        valid_sessions,
-        key=lambda session: (
-            session.get("start_time") or ""
-        ),
-    )
+def get_sessions_by_ip(src_ip: str) -> list[dict]:
+    return api_get(f"/ips/{src_ip}/sessions").get("sessions", [])
 
 
 def get_session_events(
@@ -175,9 +157,6 @@ def main():
          f"Attacker identity: {ATTACKER_IP}"
     )
     print(
-        f"Cowrie observed source: {COWRIE_SOURCE_IP}"
-    )
-    print(
         f"Polling interval: {POLL_INTERVAL}s"
     )
     print(
@@ -219,8 +198,12 @@ def main():
     while True:
         cycle_key = None
         try:
-            latest_session = get_latest_session(
-                 ATTACKER_IP
+            sessions = get_sessions_by_ip(ATTACKER_IP)
+            reconcile_closed_sessions(ATTACKER_IP, sessions)
+            latest_session = max(
+                (session for session in sessions if session.get("session_id")),
+                key=lambda session: session.get("start_time") or "",
+                default=None,
             )
 
             if latest_session is None:
@@ -354,14 +337,15 @@ def main():
                      "[TRIGGER] Starting AI analysis..."
                   )
 
-                  agent_result = run_agent_cycle(
-                    ATTACKER_IP,
-                    preferred_session_id=session_id,
-                  )
-                  if not isinstance(agent_result, dict):
-                      raise RuntimeError(
-                          "Agent cycle returned no result; telemetry remains pending"
+                  with track_analysis(ATTACKER_IP, session_id):
+                      agent_result = run_agent_cycle(
+                        ATTACKER_IP,
+                        preferred_session_id=session_id,
                       )
+                      if not isinstance(agent_result, dict):
+                          raise RuntimeError(
+                              "Agent cycle returned no result; telemetry remains pending"
+                          )
                 else:
                    print( 
                       "[TRIGGER] No commands; "
@@ -401,13 +385,23 @@ def main():
                     risk_level = routing.risk_level
                     route = routing.route
 
-                update_routing_state(
-                     src_ip=ATTACKER_IP,
-                     session_id=session_id,
-                     risk_score=risk_score,
-                     risk_level=risk_level,
-                     route=route,
+                routing_state = update_routing_state(
+                    src_ip=ATTACKER_IP,
+                    session_id=session_id,
+                    risk_score=risk_score,
+                    risk_level=risk_level,
+                    route=route,
+                    session_is_open=not ended and not latest_session.get("end_time"),
                 ) 
+
+                if command_count > 0 and route == "route_to_honeypot" and risk_level == "high":
+                    command_rows = (agent_result.get("analysis") or {}).get("command_analysis", [])
+                    if any(row.get("suspicious") is True for row in command_rows):
+                        try:
+                            if pin_ip(ATTACKER_IP, session_id, risk_score, latest_session.get("start_time")):
+                                print(f"[DEMO_PIN] src_ip={ATTACKER_IP} session={session_id}", flush=True)
+                        except (OSError, sqlite3.Error) as error:
+                            print(f"[DEMO_PIN] Could not persist the routing pin: {error}", flush=True)
 
                 if active_run_id:
                    action_status = (
@@ -447,9 +441,10 @@ def main():
                     f"[ROUTING STATE] "
                     f"src_ip={ATTACKER_IP} "
                     f"session={session_id} "
-                    f"score={risk_score} "
-                    f"level={risk_level} "
-                    f"route={route}"
+                    f"score={routing_state['risk_score']} "
+                    f"level={routing_state['risk_level']} "
+                    f"route={routing_state['route']} "
+                    f"proposed_route={route}"
                 )
 
                 elapsed = (
@@ -562,4 +557,5 @@ def main():
               time.sleep(POLL_INTERVAL)
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(line_buffering=True)
     main()

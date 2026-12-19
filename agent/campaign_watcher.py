@@ -7,7 +7,6 @@ from unittest.mock import patch
 import agent.test_hybrid_agent as agent
 import agent.realtime_agent as watcher
 from agent.campaign_binding import find_campaign_session
-from agent.campaign_performance import drain_pending_artifacts
 
 
 def main():
@@ -32,6 +31,13 @@ def main():
     allowed = {"cloud_keys", "db_config", "backup_credentials"}
     attempted = set()
     original_post = agent.api_post
+    original_content = agent.build_deception_content
+    expected_content = {}
+
+    def capture_content(artifact, sid):
+        content = original_content(artifact, sid)
+        expected_content[(artifact, sid)] = content
+        return content
     original_events = watcher.get_session_events
     guard_errors = []
 
@@ -56,8 +62,9 @@ def main():
                 "Different session update blocked")
         artifact = payload.get("artifact_name")
         require(artifact in allowed, "Unexpected artifact")
-        require(payload.get("content") == agent.build_deception_content(
-            artifact, session_id), "Unexpected artifact content")
+        content = expected_content.pop((artifact, session_id), None)
+        require(content is not None and payload.get("content") == content,
+                "Unexpected artifact content")
         fingerprint = payload.get("evidence_fingerprint")
         require(isinstance(fingerprint, str)
                 and re.fullmatch(r"[0-9a-f]{16}", fingerprint) is not None,
@@ -87,13 +94,13 @@ def main():
 
     def campaign_cycle(src_ip, preferred_session_id=None):
         require(preferred_session_id == session_id, "Different campaign cycle blocked")
-        result = original_cycle(src_ip, preferred_session_id=session_id, update_all_artifacts=False)
-        return drain_pending_artifacts(agent, result, src_ip, session_id)
+        return original_cycle(src_ip, preferred_session_id=session_id)
 
     agent.EXECUTE_ACTIONS = args.execute
     with (
         patch.object(watcher, "run_agent_cycle", new=campaign_cycle),
         patch.object(agent, "api_post", new=guarded_post),
+        patch.object(agent, "build_deception_content", new=capture_content),
         patch.object(watcher, "get_latest_session", new=pinned_session),
         patch.object(watcher, "get_session_events", new=campaign_events),
         patch.object(watcher, "api_post", new=blocked_post),
