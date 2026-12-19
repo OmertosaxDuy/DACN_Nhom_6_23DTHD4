@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from ipaddress import ip_address
 from uuid import uuid4
 
-GATEWAY_HOST = "0.0.0.0"
+GATEWAY_HOST = os.getenv("DACN_GATEWAY_HOST", "0.0.0.0")
 GATEWAY_PORT = 2223
 
 BACKENDS = {

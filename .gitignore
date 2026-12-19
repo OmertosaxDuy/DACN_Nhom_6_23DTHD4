@@ -38,6 +38,8 @@ cowrie/var/
 *.swp
 *.swo
 gateway/routing_state.json
+gateway/routing_state.lock
+/var/
 
 # Databases
 *.db

@@ -421,6 +421,7 @@ def update_artifact(request: UpdateArtifactRequest):
                     "detail": "Same deception action was already applied for this evidence state",
                 }
 
+            HONEYFS_ROOT.mkdir(parents=True, exist_ok=True)
             content_before = read_previous_artifact(file_path)
             if content_before == request.content:
                 return {
