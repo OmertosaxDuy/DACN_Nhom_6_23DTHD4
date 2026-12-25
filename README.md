@@ -47,6 +47,8 @@ Gateway chọn backend cho mỗi kết nối mới; không di chuyển phiên SS
 
 Static/Adaptive chỉ đánh giá máy khách mô phỏng, chưa tách được tác động của AI khỏi nội dung chỉ dẫn. Multi-IP xử lý tuần tự, chưa kiểm thử chịu tải hoặc thực thi thích ứng đồng thời.
 
+[Xem ảnh minh chứng Multi-IP (Terminal và Dashboard)](experiments/MULTI_IP_EVIDENCE.md) · [Báo cáo thực nghiệm chi tiết](experiments/EXPERIMENT_REPORT.md)
+
 ## 4. Phiên bản và minh chứng
 
 | Mốc | Commit |

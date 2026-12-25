@@ -17,7 +17,17 @@ Chênh lệch số lệnh và thời lượng chưa tách được tác động 
 | 192.168.255.130 | 50e616d5a294 | 1 / 3 / 4 | 0,22 / 0,12 / 0,13 |
 | 192.168.255.1 | 6083122665f3 | 1 / 7 | 12,68 / 39,00 |
 
-Bảy chu kỳ hoàn thành, bốn phiên, hai IP; điểm rủi ro đều 0. Đây là kiểm thử chức năng theo dõi nhiều nguồn, không chứng minh thực thi thích ứng song song hoặc chịu tải. Commit Agent `4c6edfb`, Dashboard `dec2cc3`. Số liệu ghi lại từ log và ảnh kiểm thử của nhóm; ảnh gốc chưa được đưa vào repository.
+Bảy chu kỳ hoàn thành, bốn phiên, hai IP; điểm rủi ro đều 0. Đây là kiểm thử chức năng theo dõi nhiều nguồn, không chứng minh thực thi thích ứng song song hoặc chịu tải. Commit Agent `4c6edfb`, Dashboard `dec2cc3`. Số liệu ghi lại từ log và ảnh kiểm thử của nhóm.
+
+![Nhật ký kiểm thử Multi-IP](results/multi_ip_20261225_terminal.webp)
+
+*Hình: Nhật ký hai IP nguồn, bốn phiên SSH và bảy chu kỳ hoàn thành.*
+
+![Dashboard Multi-IP](results/multi_ip_20261225_dashboard.webp)
+
+*Hình: Dashboard hiển thị hai IP có nhật ký phân tích gần đây, không phải số kết nối đang hoạt động.*
+
+[Xem bộ minh chứng B11](MULTI_IP_EVIDENCE.md).
 
 > Phần dưới giữ nguyên báo cáo phép đo Static/Adaptive để bảo toàn bối cảnh và số liệu lịch sử.
 
