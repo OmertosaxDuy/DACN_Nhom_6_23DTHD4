@@ -515,6 +515,18 @@ def render_dashboard():
                f"Agent nền (local): {service_status('cyber-realtime-agent.service')} · "
                f"Gateway (local): {service_status('cyber-gateway.service')} · "
                f"Cập nhật: {datetime.now(timezone(timedelta(hours=7))).strftime('%H:%M:%S')}")
+    # Recent recorded analysis sources, not a count of live connections.
+    recent_cycles = local_cycles(limit=100)
+    analyzed_ips = sorted({row["src_ip"] for row in recent_cycles
+                           if isinstance(row.get("src_ip"), str) and row["src_ip"]})
+    if analyzed_ips:
+        preview = ", ".join(analyzed_ips[:5])
+        if len(analyzed_ips) > 5:
+            preview += f" (+{len(analyzed_ips) - 5} IP)"
+        st.caption(f"IP có nhật ký phân tích gần đây: {len(analyzed_ips)} · {preview} "
+                   f"· Trong {len(recent_cycles)} chu kỳ lưu gần nhất")
+    else:
+        st.caption("Chưa có nhật ký chu kỳ phân tích cục bộ.")
     if not presentation_mode:
         metrics = st.columns(4)
         for column, label, value in zip(metrics,
