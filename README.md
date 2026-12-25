@@ -61,7 +61,7 @@ Static/Adaptive chỉ đánh giá máy khách mô phỏng, chưa tách được 
 | Multi-IP | [4c6edfb](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/commit/4c6edfbd17a8a72973a94720d905d6d7afb8132b) |
 | Dashboard | [dec2cc3](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/commit/dec2cc3e58313635428ea2b74af4e45c290183e3) |
 
-Nhánh mặc định `main` là bản xem tổng hợp; `tester/two-ssh-routes` giữ bản bàn giao trước nâng cấp. Lịch sử các nhánh phát triển được bảo toàn qua commit hợp nhất. Video demo cũ minh họa chức năng ở phiên bản tương ứng, không phải minh chứng hồi quy bản Multi-IP.
+Nhánh mặc định `main` là bản xem tổng hợp; [commit bàn giao b974c7e](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/commit/b974c7e684f8f4ac6ecbe693eee894da78c76723) lưu bản trước nâng cấp. Lịch sử các nhánh phát triển được bảo toàn qua commit hợp nhất. Video demo cũ minh họa chức năng ở phiên bản tương ứng, không phải minh chứng hồi quy bản Multi-IP.
 
 ## 5. Xem mã nguồn và vận hành
 
