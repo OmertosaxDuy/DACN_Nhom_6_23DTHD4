@@ -1,5 +1,15 @@
 # System & AI Agent Workflow
 
+## Quy trình hiện hành (25/12/2026)
+
+Gateway chọn một trong ba tuyến theo danh sách IP tin cậy và trạng thái ghim (xem [README](README.md)). Data Pipeline đọc cả hai nguồn log mồi. Realtime Agent có thể phân tích khi phiên đang mở nếu dữ liệu lệnh thay đổi; phiên đã đóng không có lệnh được xử lý riêng cho định tuyến. Qwen hỗ trợ phân tích và đề xuất; Python tính điểm, kiểm tra điều kiện ghim và kiểm soát thực thi. Tăng giám sát không phải điều kiện bắt buộc để cập nhật tệp.
+
+Khi bật `DACN_AGENT_MULTI_IP=1`, Agent lấy danh sách phiên từ `GET /agent-sessions`, bỏ qua các phiên lịch sử đã đóng lúc khởi động, theo dõi thay đổi theo IP và session ID, xử lý tuần tự. Trạng thái xử lý cục bộ không phải hàng đợi bền vững.
+
+> Nội dung dài phía dưới là tài liệu workflow của prototype trước đây. Các mô tả về hai tuyến, chỉ xử lý sau khi phiên đóng hoặc inline AI Gateway là lịch sử/kiến trúc mục tiêu, không phải hành vi của bản hiện hành.
+
+---
+
 **Project:** Adaptive Cyber Deception with Hybrid AI Agent  
 **Platform:** Cowrie Honeypot, TCP Gateway, Python, FastAPI, SQLite, Ollama, Qwen3 1.7B  
 **Document Status:** Current Implementation and Development Roadmap  
