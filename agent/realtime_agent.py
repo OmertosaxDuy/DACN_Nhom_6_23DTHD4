@@ -27,7 +27,7 @@ from gateway.routing_state import (
     update_routing_state,
 )
 
-ATTACKER_IP = str(ip_address(agent_setting("DACN_AGENT_SOURCE_IP", "192.168.255.130")))
+ATTACKER_IP = agent_setting("DACN_AGENT_SOURCE_IP", "192.168.255.130")
 POLL_INTERVAL = 2
 
 
@@ -149,6 +149,8 @@ def get_last_event_signature(
 
 
 def main():
+    global ATTACKER_IP
+    ATTACKER_IP = str(ip_address(ATTACKER_IP))
     print("=" * 70)
     print(
         "Adaptive Cyber Deception - Realtime Session Watcher"
