@@ -1,5 +1,15 @@
 # Demo Scenarios
 
+## Hướng dẫn xem demo hiện hành
+
+Video demo cũ và các minh chứng B1–B10 thuộc các commit tương ứng trong [README](README.md). Bản mới có Gateway 2223, Normal 2224, Decoy 2225, Cowrie 2226 và Multi-IP tùy chọn. Dashboard 8501 và điều phối 8502. Gateway áp dụng ghim cho kết nối mới, không chuyển phiên đang mở.
+
+Kiểm thử bổ sung ngày 25/12/2026: hai IP, bốn phiên SSH, bảy chu kỳ hoàn thành, điểm rủi ro đều 0. Dashboard hiển thị hai IP trong nhật ký gần đây. Chưa chạy lại toàn bộ B1–B10 trên phiên bản mới.
+
+> Các kịch bản phía dưới lưu lại nội dung demo prototype ban đầu, không phải kết quả hồi quy của bản mới. `increase_monitoring` xác nhận thay đổi trạng thái chính sách, chưa chứng minh tăng lượng telemetry; Gateway ba tuyến hiện đã triển khai, còn LLM inline không phải kiến trúc hiện hành.
+
+---
+
 ## 1. Mục tiêu demo
 
 Demo hiện tại nhằm chứng minh **adaptive feedback logic** của AI Agent, là nền tảng cho target architecture:
