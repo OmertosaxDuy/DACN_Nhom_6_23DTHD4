@@ -15,6 +15,7 @@ from fastapi.exceptions import RequestValidationError
 
 from database import (
     get_session,
+    get_connection,
     get_commands,
     get_events,
     get_login_attempts_by_ip,
@@ -205,6 +206,20 @@ def read_agent_run(run_id: str):
         )
 
     return result
+
+
+@app.get("/agent-sessions", dependencies=[Depends(verify_api_key)])
+def agent_sessions():
+    """List telemetry sessions for the opt-in multi-IP watcher."""
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            "SELECT session_id, src_ip, start_time, end_time FROM sessions "
+            "WHERE src_ip IS NOT NULL ORDER BY start_time, session_id"
+        ).fetchall()
+        return {"sessions": [dict(row) for row in rows]}
+    finally:
+        conn.close()
 
 
 @app.get(
