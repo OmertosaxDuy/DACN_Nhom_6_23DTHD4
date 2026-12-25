@@ -1,5 +1,38 @@
 # BÁO CÁO THỰC NGHIỆM STATIC VS ADAPTIVE CYBER DECEPTION
 
+## Phạm vi phiên bản
+
+Phép đo Static/Adaptive dưới đây thuộc phiên bản thực nghiệm [3ddd386](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/commit/3ddd3861400b61132b5de5ef9477a60e5aafdb76). Warm-up hoàn tất trước năm phiên đo Adaptive. Những giới hạn về cập nhật sau phiên và backend mô tả bối cảnh phép đo cũ, không phải giới hạn tuyệt đối của phiên bản hiện hành: Agent mới có thể xử lý lệnh khi phiên còn mở và Gateway có ba tuyến.
+
+### Đối chứng và diễn giải
+
+Chênh lệch số lệnh và thời lượng chưa tách được tác động của quyết định AI khỏi nội dung chỉ dẫn. Cần thêm nhóm Static có sẵn chỉ dẫn manifest. Kết quả không đại diện cho kẻ tấn công thật.
+
+### Kiểm thử Multi-IP bổ sung (25/12/2026)
+
+| IP | Phiên | Số lệnh mỗi chu kỳ | Độ trễ (giây) |
+|---|---|---|---|
+| 192.168.255.130 | 4dfdd17478c8 | 0 | 0,14 |
+| 192.168.255.130 | 965e89494a8f | 0 | 0,18 |
+| 192.168.255.130 | 50e616d5a294 | 1 / 3 / 4 | 0,22 / 0,12 / 0,13 |
+| 192.168.255.1 | 6083122665f3 | 1 / 7 | 12,68 / 39,00 |
+
+Bảy chu kỳ hoàn thành, bốn phiên, hai IP; điểm rủi ro đều 0. Đây là kiểm thử chức năng theo dõi nhiều nguồn, không chứng minh thực thi thích ứng song song hoặc chịu tải. Commit Agent `4c6edfb`, Dashboard `dec2cc3`. Số liệu ghi lại từ log và ảnh kiểm thử của nhóm.
+
+![Nhật ký kiểm thử Multi-IP](results/multi_ip_20261225_terminal.webp)
+
+*Hình: Nhật ký hai IP nguồn, bốn phiên SSH và bảy chu kỳ hoàn thành.*
+
+![Dashboard Multi-IP](results/multi_ip_20261225_dashboard.webp)
+
+*Hình: Dashboard hiển thị hai IP có nhật ký phân tích gần đây, không phải số kết nối đang hoạt động.*
+
+[Xem bộ minh chứng B11](MULTI_IP_EVIDENCE.md).
+
+> Phần dưới giữ nguyên báo cáo phép đo Static/Adaptive để bảo toàn bối cảnh và số liệu lịch sử.
+
+---
+
 ## 1. Mục tiêu thực nghiệm
 
 Thực nghiệm nhằm đánh giá khả năng của hệ thống AI Agent hỗ trợ Cyber Deception thích ứng dựa trên Honeypot trong việc dẫn dắt hành vi khám phá của đối tượng tấn công mô phỏng.

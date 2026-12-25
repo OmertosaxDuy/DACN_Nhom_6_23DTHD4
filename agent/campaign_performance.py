@@ -94,7 +94,7 @@ telemetry remains the responsibility of the next watcher iteration.
 """
     if not isinstance(result, dict):
         raise RuntimeError("Agent cycle returned no result")
-    if not agent.EXECUTE_ACTIONS:
+    if result.get("model_response") is not None or not agent.EXECUTE_ACTIONS:
         return result
     action = result.get("action_result") or {}
     decision = result.get("decision") or {}

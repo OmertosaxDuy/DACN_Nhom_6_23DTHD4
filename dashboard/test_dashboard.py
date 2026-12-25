@@ -28,6 +28,32 @@ class DashboardTests(unittest.TestCase):
         self.assertNotIn("observation", row)
         self.assertNotIn("MUST_NOT_BE_SAVED", json.dumps(row))
 
+    def test_api_selection_and_execution_metadata_match(self):
+        cycle = result()
+        cycle["model_response"] = {"proposal": {"action": "update_artifact"},
+            "selected_api": {"method": "POST", "path": "/deception-actions/update-artifact"}}
+        call = {"method": "POST", "path": "/deception-actions/update-artifact",
+                "response_status": "success"}
+        cycle["action_result"] = {"action": "update_artifact", "status": "executed",
+            "artifact_results": [{"artifact_name": "db_config", "status": "executed",
+                "action": "update_artifact", "api_call": call,
+                "result": {"event_id": 194, "content": "SECRET_PAYLOAD"}}],
+            "api_call": call}
+        row = telemetry.summarize(cycle, "192.168.255.130")
+        self.assertEqual(row["model_response"]["selected_api"]["path"], call["path"])
+        self.assertEqual(row["execution"]["artifacts"][0]["api_call"], call)
+        self.assertEqual(row["execution"]["artifacts"][0]["event_id"], 194)
+        self.assertNotIn("SECRET_PAYLOAD", json.dumps(row))
+
+    def test_monitoring_api_id_is_preserved(self):
+        cycle = result()
+        cycle["action_result"] = {"action": "increase_monitoring", "status": "executed",
+            "api_call": {"method": "POST", "path": "/monitoring/increase", "response_status": "success"},
+            "result": {"status": "success", "result": {"id": 6, "active": True}}}
+        row = telemetry.summarize(cycle, "192.168.255.130")
+        self.assertEqual(row["execution"]["monitoring_id"], 6)
+        self.assertEqual(row["execution"]["api_call"]["path"], "/monitoring/increase")
+
     def test_logging_returns_same_object_and_readback_filters_session(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

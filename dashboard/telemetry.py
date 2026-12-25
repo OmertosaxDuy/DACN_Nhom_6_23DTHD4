@@ -21,10 +21,15 @@ def summarize(result, src_ip, observation_seconds=None, analysis_seconds=None):
         row = {key: item.get(key) for key in (
             "command", "behaviors", "suspicious", "confidence", "reason",
             "classification_source", "cache_hit")}
+        if "reason_original" in item:
+            row["reason_original"] = item["reason_original"]
         source = row["classification_source"]
         bucket = ("cache" if row["cache_hit"] is True else
-                  "rule" if source in {"literal_echo_rule", "known_decoy_read_rule"} else
+                  "rule" if source in {"literal_echo_rule", "known_decoy_read_rule",
+                                       "direct_download_rule", "direct_execution_rule"} else
                   "llm" if source == "llm" else "unknown")
+        if bucket == "unknown" and source == "inventory_rule":
+            bucket = "rule"
         row["display_source"] = bucket
         counts[bucket] += 1
         commands.append(row)
@@ -33,14 +38,26 @@ def summarize(result, src_ip, observation_seconds=None, analysis_seconds=None):
         "timestamp": datetime.now(timezone.utc).isoformat(), "src_ip": src_ip,
         "session_id": observation.get("sessions", {}).get("latest_root_session_id"),
         "observation_seconds": observation_seconds, "analysis_seconds": analysis_seconds,
+        "model_response": result.get("model_response"),
         "commands": commands, "source_counts": counts,
         "decision": {key: decision.get(key) for key in (
             "risk_level", "risk_score", "route", "behavior", "evidence",
             "recommended_action", "action_params", "reason")},
-        "execution": {"status": action.get("status", "not_executed"),
+        "execution": {
+                      "artifacts": [
+                          {"artifact_name": item["artifact_name"], "status": item["status"],
+                           "action": item.get("action"),
+                           "api_call": item.get("api_call"),
+                           "event_id": (item.get("result") or {}).get("event_id")}
+                          for item in action.get("artifact_results", [])
+                      ],
+                      "status": action.get("status", "not_executed"),
+                      "api_call": action.get("api_call"),
+                      "monitoring_id": ((action.get("result") or {}).get("result") or {}).get("id") if action.get("action") == "increase_monitoring" else None,
                       "action": action.get("action"),
                       "artifact_name": action.get("artifact_name"),
-                      "session_id": (action.get("result") or {}).get("session_id")},
+                      "session_id": (action.get("result") or {}).get("session_id"),
+                      "event_id": (action.get("result") or {}).get("event_id")},
     }
 
 

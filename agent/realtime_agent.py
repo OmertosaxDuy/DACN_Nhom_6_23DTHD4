@@ -1,3 +1,7 @@
+import sys
+from ipaddress import ip_address
+from agent.test_hybrid_agent import agent_setting
+import sqlite3
 import time
 import requests
 import traceback
@@ -11,16 +15,19 @@ from agent.test_hybrid_agent import (
     run_agent_cycle,
 )
 
+from dashboard.progress import track_analysis
+from gateway.demo_pins import pin_ip
+
 from agent.routing_policy import (
     decide_route,
 )
 
 from gateway.routing_state import (
+    reconcile_closed_sessions,
     update_routing_state,
 )
 
-ATTACKER_IP = "192.168.255.130"
-COWRIE_SOURCE_IP = "172.18.0.1"
+ATTACKER_IP = agent_setting("DACN_AGENT_SOURCE_IP", "192.168.255.130")
 POLL_INTERVAL = 2
 
 
@@ -61,33 +68,8 @@ def update_agent_run_status(
         },
     )
 
-def get_latest_session(src_ip: str) -> dict | None:
-    data = api_get(
-        f"/ips/{src_ip}/sessions"
-    )
-
-    sessions = data.get("sessions", [])
-
-    if not sessions:
-        return None
-
-    # Không phụ thuộc hoàn toàn vào thứ tự API trả về.
-    # Chọn session có start_time mới nhất.
-    valid_sessions = [
-        session
-        for session in sessions
-        if session.get("session_id")
-    ]
-
-    if not valid_sessions:
-        return None
-
-    return max(
-        valid_sessions,
-        key=lambda session: (
-            session.get("start_time") or ""
-        ),
-    )
+def get_sessions_by_ip(src_ip: str) -> list[dict]:
+    return api_get(f"/ips/{src_ip}/sessions").get("sessions", [])
 
 
 def get_session_events(
@@ -167,15 +149,14 @@ def get_last_event_signature(
 
 
 def main():
+    global ATTACKER_IP
+    ATTACKER_IP = str(ip_address(ATTACKER_IP))
     print("=" * 70)
     print(
         "Adaptive Cyber Deception - Realtime Session Watcher"
     )
     print(
          f"Attacker identity: {ATTACKER_IP}"
-    )
-    print(
-        f"Cowrie observed source: {COWRIE_SOURCE_IP}"
     )
     print(
         f"Polling interval: {POLL_INTERVAL}s"
@@ -219,8 +200,12 @@ def main():
     while True:
         cycle_key = None
         try:
-            latest_session = get_latest_session(
-                 ATTACKER_IP
+            sessions = get_sessions_by_ip(ATTACKER_IP)
+            reconcile_closed_sessions(ATTACKER_IP, sessions)
+            latest_session = max(
+                (session for session in sessions if session.get("session_id")),
+                key=lambda session: session.get("start_time") or "",
+                default=None,
             )
 
             if latest_session is None:
@@ -354,14 +339,15 @@ def main():
                      "[TRIGGER] Starting AI analysis..."
                   )
 
-                  agent_result = run_agent_cycle(
-                    ATTACKER_IP,
-                    preferred_session_id=session_id,
-                  )
-                  if not isinstance(agent_result, dict):
-                      raise RuntimeError(
-                          "Agent cycle returned no result; telemetry remains pending"
+                  with track_analysis(ATTACKER_IP, session_id):
+                      agent_result = run_agent_cycle(
+                        ATTACKER_IP,
+                        preferred_session_id=session_id,
                       )
+                      if not isinstance(agent_result, dict):
+                          raise RuntimeError(
+                              "Agent cycle returned no result; telemetry remains pending"
+                          )
                 else:
                    print( 
                       "[TRIGGER] No commands; "
@@ -401,13 +387,23 @@ def main():
                     risk_level = routing.risk_level
                     route = routing.route
 
-                update_routing_state(
-                     src_ip=ATTACKER_IP,
-                     session_id=session_id,
-                     risk_score=risk_score,
-                     risk_level=risk_level,
-                     route=route,
+                routing_state = update_routing_state(
+                    src_ip=ATTACKER_IP,
+                    session_id=session_id,
+                    risk_score=risk_score,
+                    risk_level=risk_level,
+                    route=route,
+                    session_is_open=not ended and not latest_session.get("end_time"),
                 ) 
+
+                if command_count > 0 and route == "route_to_honeypot" and risk_level == "high":
+                    command_rows = (agent_result.get("analysis") or {}).get("command_analysis", [])
+                    if any(row.get("suspicious") is True for row in command_rows):
+                        try:
+                            if pin_ip(ATTACKER_IP, session_id, risk_score, latest_session.get("start_time")):
+                                print(f"[DEMO_PIN] src_ip={ATTACKER_IP} session={session_id}", flush=True)
+                        except (OSError, sqlite3.Error) as error:
+                            print(f"[DEMO_PIN] Could not persist the routing pin: {error}", flush=True)
 
                 if active_run_id:
                    action_status = (
@@ -447,9 +443,10 @@ def main():
                     f"[ROUTING STATE] "
                     f"src_ip={ATTACKER_IP} "
                     f"session={session_id} "
-                    f"score={risk_score} "
-                    f"level={risk_level} "
-                    f"route={route}"
+                    f"score={routing_state['risk_score']} "
+                    f"level={routing_state['risk_level']} "
+                    f"route={routing_state['route']} "
+                    f"proposed_route={route}"
                 )
 
                 elapsed = (
@@ -561,5 +558,161 @@ def main():
               traceback.print_exc()
               time.sleep(POLL_INTERVAL)
 
+
+def discover_sessions():
+    """Discover sessions from both honeypot log sources via authenticated API."""
+    sessions = {}
+    for row in api_get("/agent-sessions").get("sessions", []):
+        try:
+            source = str(ip_address(row["src_ip"]))
+            session_id = row["session_id"]
+            if not isinstance(session_id, str) or not session_id:
+                continue
+        except (KeyError, TypeError, ValueError):
+            continue
+        sessions[(source, session_id)] = row
+    return sessions
+
+
+def pending_sessions(sessions, completed, baseline):
+    """Old closed sessions are ignored; open and newly discovered sessions remain eligible."""
+    return [
+        (key, row) for key, row in sessions.items()
+        if key not in baseline and not (
+            row.get("end_time") and key in completed
+        )
+    ]
+
+
+def multi_ip_main():
+    print("[MULTI-IP] Automatic session discovery; sequential AI cycles", flush=True)
+    baseline = set()
+    processed = {}
+    completed = set()
+    retries = {}
+    first_poll = True
+
+    while True:
+        try:
+            sessions = discover_sessions()
+            if first_poll:
+                baseline = {key for key, row in sessions.items() if row.get("end_time")}
+                first_poll = False
+                print(f"[MULTI-IP] Baseline: {len(baseline)} historical closed sessions", flush=True)
+
+            grouped = {}
+            for (src_ip, _), row in sessions.items():
+                grouped.setdefault(src_ip, []).append(row)
+            for src_ip, rows in grouped.items():
+                reconcile_closed_sessions(src_ip, rows)
+
+            for (src_ip, session_id), row in pending_sessions(sessions, completed, baseline):
+                cycle_key = None
+                run_id = None
+                try:
+                    events = get_session_events(session_id)
+                    # Never process telemetry attributed to another source.
+                    if any(event.get("src_ip") and event["src_ip"] != row["src_ip"]
+                           for event in events):
+                        raise ValueError("Session/source telemetry mismatch")
+                    command_count = count_commands(events)
+                    ended = bool(row.get("end_time")) or session_has_ended(events)
+                    commands = sorted(
+                        json.dumps(event, sort_keys=True, ensure_ascii=False)
+                        for event in events if event.get("event_type") == "command"
+                    )
+                    signature = hashlib.sha256(
+                        json.dumps(commands, ensure_ascii=False).encode("utf-8")
+                    ).hexdigest()
+                    key = (src_ip, session_id)
+                    if not command_count and not ended:
+                        continue
+                    if processed.get(key) == signature:
+                        if ended:
+                            completed.add(key)
+                        continue
+
+                    cycle_key = (key, signature)
+                    attempts, retry_after = retries.get(cycle_key, (0, 0))
+                    if attempts >= 3 or time.monotonic() < retry_after:
+                        continue
+                    retries[cycle_key] = (attempts + 1, time.monotonic() + min(30, 2 ** (attempts + 1)))
+                    started = time.perf_counter()
+                    print(f"[MULTI-IP] Processing src_ip={src_ip} session={session_id} commands={command_count}", flush=True)
+                    action_result = {}
+                    if command_count:
+                        run_id = get_run_id_from_session(session_id)
+                        if run_id:
+                            update_agent_run_status(run_id, "processing", session_id)
+                        with track_analysis(src_ip, session_id):
+                            result = run_agent_cycle(src_ip, preferred_session_id=session_id)
+                        if not isinstance(result, dict):
+                            raise RuntimeError("Agent cycle returned no result")
+                        decision = result["decision"]
+                        risk_score = decision["risk_score"]
+                        risk_level = decision["routing_risk_level"]
+                        route = decision["route"]
+                        action_result = result.get("action_result") or {}
+                        analyzed_commands = (result.get("analysis") or {}).get("command_analysis", [])
+                    else:
+                        observation = build_observation(src_ip, preferred_session_id=session_id)
+                        routing = decide_route(observation.get("derived_facts", {}))
+                        risk_score, risk_level, route = routing.risk_score, routing.risk_level, routing.route
+                        analyzed_commands = []
+
+                    update_routing_state(
+                        src_ip=src_ip, session_id=session_id, risk_score=risk_score,
+                        risk_level=risk_level, route=route, session_is_open=not ended,
+                    )
+                    if (command_count and route == "route_to_honeypot" and risk_level == "high"
+                            and any(item.get("suspicious") is True for item in analyzed_commands)):
+                        if pin_ip(src_ip, session_id, risk_score, row.get("start_time")):
+                            print(f"[DEMO_PIN] src_ip={src_ip} session={session_id}", flush=True)
+
+                    if run_id:
+                        update_agent_run_status(
+                            run_id, "completed", session_id,
+                            detail=f"risk_score={risk_score}; risk_level={risk_level}; route={route}; "
+                                   f"action_status={action_result.get('status', 'not_executed')}; "
+                                   f"artifact_name={action_result.get('artifact_name', '-')}",
+                        )
+                    processed[key] = signature
+                    retries.pop(cycle_key, None)
+                    if ended:
+                        completed.add(key)
+                    print(f"[MULTI-IP] Completed src_ip={src_ip} session={session_id} "
+                          f"score={risk_score} latency={time.perf_counter()-started:.2f}s", flush=True)
+                except AssertionError:
+                    if run_id:
+                        try:
+                            update_agent_run_status(run_id, "failed", session_id, "Assertion guard rejected cycle")
+                        except Exception:
+                            traceback.print_exc()
+                    raise
+                except Exception as exc:
+                    print(f"[MULTI-IP ERROR] src_ip={src_ip} session={session_id}: {exc}", flush=True)
+                    traceback.print_exc()
+                    if run_id:
+                        try:
+                            update_agent_run_status(run_id, "failed", session_id, str(exc)[:1500])
+                        except Exception:
+                            traceback.print_exc()
+            time.sleep(POLL_INTERVAL)
+        except KeyboardInterrupt:
+            print("Multi-IP Agent stopped.", flush=True)
+            return
+        except AssertionError:
+            traceback.print_exc()
+            print("[STOP] Assertion guard rejected cycle", flush=True)
+            return
+        except Exception as exc:
+            print(f"[MULTI-IP DISCOVERY ERROR] {exc}", flush=True)
+            time.sleep(POLL_INTERVAL)
+
 if __name__ == "__main__":
-    main()
+    sys.stdout.reconfigure(line_buffering=True)
+    if agent_setting("DACN_AGENT_MULTI_IP", "0").lower() in {"1", "true", "yes"}:
+        multi_ip_main()
+    else:
+        main()
+

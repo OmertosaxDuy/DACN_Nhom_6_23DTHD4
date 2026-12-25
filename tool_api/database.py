@@ -1,4 +1,5 @@
 import sqlite3
+from contextlib import closing
 from datetime import datetime, timezone
 
 DB_PATH = "/database/cyber_deception.db"
@@ -228,55 +229,72 @@ def get_recent_activity(session_id, limit=10):
 
     return [dict(row) for row in rows]
 
-def save_deception_event(session_id, timestamp, action, result):
-    conn = get_connection()
-
-    cursor = conn.execute(
-        """
-        INSERT INTO deception_events (
-            session_id,
-            timestamp,
-            action,
-            result
+def save_deception_event(session_id, timestamp, action, result, *, artifact_snapshot=None):
+    with closing(get_connection()) as conn, conn:
+        cursor = conn.execute(
+            """
+            INSERT INTO deception_events (session_id, timestamp, action, result)
+            VALUES (?, ?, ?, ?)
+            """,
+            (session_id, timestamp, action, result),
         )
-        VALUES (?, ?, ?, ?)
-        """,
-        (
-            session_id,
-            timestamp,
-            action,
-            result,
-        )
-    )
+        event_id = cursor.lastrowid
+        if artifact_snapshot is not None:
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS artifact_snapshots (
+                    event_id INTEGER PRIMARY KEY REFERENCES deception_events(id),
+                    filename TEXT NOT NULL,
+                    content_before TEXT,
+                    content_after TEXT NOT NULL
+                )
+            """)
+            conn.execute("""
+                INSERT INTO artifact_snapshots
+                    (event_id, filename, content_before, content_after)
+                VALUES (?, ?, ?, ?)
+            """, (event_id, *artifact_snapshot))
+        return event_id
 
-    conn.commit()
-    event_id = cursor.lastrowid
-    conn.close()
 
-    return event_id
+def get_artifact_snapshot(session_id, event_id):
+    with closing(get_connection()) as conn:
+        table = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'artifact_snapshots'"
+        ).fetchone()
+        if table is None:
+            return None
+        row = conn.execute("""
+            SELECT s.filename, s.content_before, s.content_after
+            FROM artifact_snapshots AS s
+            JOIN deception_events AS e ON e.id = s.event_id
+            WHERE e.session_id = ? AND e.id = ? AND e.action = 'update_artifact'
+        """, (session_id, event_id)).fetchone()
+        return dict(row) if row else None
 
 
 def get_deception_history(session_id):
-    conn = get_connection()
-
-    rows = conn.execute(
-        """
-        SELECT
-            id,
-            session_id,
-            timestamp,
-            action,
-            result
-        FROM deception_events
-        WHERE session_id = ?
-        ORDER BY timestamp ASC
-        """,
-        (session_id,)
-    ).fetchall()
-
-    conn.close()
-
-    return [dict(row) for row in rows]
+    with closing(get_connection()) as conn:
+        has_snapshots = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'artifact_snapshots'"
+        ).fetchone()
+        fields = "e.id, e.session_id, e.timestamp, e.action, e.result"
+        source = "deception_events AS e"
+        if has_snapshots:
+            fields += (
+                ", CASE WHEN s.event_id IS NOT NULL AND s.content_before IS NOT NULL "
+                "THEN s.content_before <> s.content_after END AS content_changed"
+            )
+            source += " LEFT JOIN artifact_snapshots AS s ON s.event_id = e.id AND e.action = 'update_artifact'"
+        else:
+            fields += ", NULL AS content_changed"
+        rows = conn.execute(
+            f"SELECT {fields} FROM {source} WHERE e.session_id = ? ORDER BY e.timestamp, e.id",
+            (session_id,),
+        ).fetchall()
+        return [
+            {**row, "content_changed": None if row["content_changed"] is None else bool(row["content_changed"])}
+            for row in rows
+        ]
 
 def get_recent_decoy_events(limit=20):
     conn = get_connection()

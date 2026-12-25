@@ -1,5 +1,15 @@
 # System & AI Agent Workflow
 
+## Quy trình hiện hành (25/12/2026)
+
+Gateway chọn một trong ba tuyến theo danh sách IP tin cậy và trạng thái ghim (xem [README](README.md)). Data Pipeline đọc cả hai nguồn log mồi. Realtime Agent có thể phân tích khi phiên đang mở nếu dữ liệu lệnh thay đổi; phiên đã đóng không có lệnh được xử lý riêng cho định tuyến. Qwen hỗ trợ phân tích và đề xuất; Python tính điểm, kiểm tra điều kiện ghim và kiểm soát thực thi. Tăng giám sát không phải điều kiện bắt buộc để cập nhật tệp.
+
+Khi bật `DACN_AGENT_MULTI_IP=1`, Agent lấy danh sách phiên từ `GET /agent-sessions`, bỏ qua các phiên lịch sử đã đóng lúc khởi động, theo dõi thay đổi theo IP và session ID, xử lý tuần tự. Trạng thái xử lý cục bộ không phải hàng đợi bền vững.
+
+> Nội dung dài phía dưới là tài liệu workflow của prototype trước đây. Các mô tả về hai tuyến, chỉ xử lý sau khi phiên đóng hoặc inline AI Gateway là lịch sử/kiến trúc mục tiêu, không phải hành vi của bản hiện hành.
+
+---
+
 **Project:** Adaptive Cyber Deception with Hybrid AI Agent  
 **Platform:** Cowrie Honeypot, TCP Gateway, Python, FastAPI, SQLite, Ollama, Qwen3 1.7B  
 **Document Status:** Current Implementation and Development Roadmap  
@@ -233,9 +243,6 @@ Windows chạy Ollama để cung cấp mô hình Qwen3 1.7B cho AI Agent.
 | Cowrie SSH | 2222 | Mô phỏng SSH Honeypot |
 | Tool API | 8000 | Giao tiếp giữa Agent và hệ thống |
 | Ollama | 11434 | Local LLM inference |
-| HTTP Decoy | 8080 | Môi trường deception HTTP |
-| Database Decoy | 3307 | Môi trường deception database |
-| Redis Decoy | 6380 | Môi trường deception Redis |
 
 Các dịch vụ deception ngoài SSH phục vụ phạm vi kiểm thử và mở rộng của dự án. Thực nghiệm Static vs Adaptive được trình bày trong tài liệu này tập trung vào Cowrie SSH.
 
@@ -352,21 +359,14 @@ Fake SSH Environment
 
 Gateway cho phép triển khai logic điều phối kết nối tách biệt với Cowrie.
 
-### 5.2. Routing State
+### 5.2. Định tuyến SSH theo IP nguồn
 
-Prototype sử dụng các trạng thái routing logic:
+| IP nguồn | Tuyến | Backend |
+| --- | --- | --- |
+| Trong danh sách `DACN_PREAUTH_TRUSTED_IPS` | `allow_normal` | Normal `127.0.0.1:2224` |
+| Ngoài danh sách, hoặc danh sách trống | `route_to_honeypot` | Cowrie `127.0.0.1:2226` |
 
-```text
-allow_normal
-route_to_decoy
-route_to_honeypot
-```
-
-Gateway có thể sử dụng routing state để lựa chọn đường chuyển tiếp.
-
-Tuy nhiên, trong cấu hình kiểm thử SSH hiện tại, các đường routing vẫn dẫn về cùng một Cowrie Honeypot.
-
-Vì vậy, **routing state hiện tại chưa tương đương với việc lựa chọn giữa nhiều backend deception độc lập**.
+Gateway chọn backend khi kết nối tới cổng `2223`. Cowrie nhận IP nguồn qua PROXY header. Agent phân tích dữ liệu Cowrie và chọn hành động thích ứng theo chính sách; định tuyến SSH được xác định theo danh sách IP tin cậy.
 
 ### 5.3. Gateway Limitations
 

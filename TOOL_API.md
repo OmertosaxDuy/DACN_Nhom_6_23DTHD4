@@ -1,5 +1,13 @@
 # Cyber Deception Tool API
 
+## Bổ sung cho Multi-IP (25/12/2026)
+
+`GET /agent-sessions` yêu cầu header `X-API-Key` hợp lệ, trả về đối tượng `{"sessions": [...]}` gồm các bản ghi có `session_id`, `src_ip`, `start_time`, `end_time`; lọc IP nguồn không null và sắp xếp theo thời gian bắt đầu, session ID. Đây là API chỉ đọc dùng để phát hiện phiên, không phải danh sách kết nối TCP đang hoạt động.
+
+Chế độ Agent tùy chọn `DACN_AGENT_MULTI_IP=1`. Các endpoint cũ tiếp tục phục vụ điều tra phiên và thực thi hành động được kiểm soát. Xem [README](README.md) để biết phạm vi kiểm thử phiên bản mới.
+
+---
+
 Base URL trong Docker:
 
 http://tool-api:8000

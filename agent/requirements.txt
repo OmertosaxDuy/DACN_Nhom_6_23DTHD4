@@ -1,2 +1,6 @@
 requests
 langchain-core
+ollama
+pydantic>=2
+python-dotenv
+rich

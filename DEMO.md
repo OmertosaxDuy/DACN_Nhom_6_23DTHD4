@@ -1,5 +1,15 @@
 # Demo Scenarios
 
+## Hướng dẫn xem demo hiện hành
+
+Video demo cũ và các minh chứng B1–B10 thuộc các commit tương ứng trong [README](README.md). Bản mới có Gateway 2223, Normal 2224, Decoy 2225, Cowrie 2226 và Multi-IP tùy chọn. Dashboard 8501 và điều phối 8502. Gateway áp dụng ghim cho kết nối mới, không chuyển phiên đang mở.
+
+Kiểm thử bổ sung ngày 25/12/2026: hai IP, bốn phiên SSH, bảy chu kỳ hoàn thành, điểm rủi ro đều 0. Dashboard hiển thị hai IP trong nhật ký gần đây. Chưa chạy lại toàn bộ B1–B10 trên phiên bản mới.
+
+> Các kịch bản phía dưới lưu lại nội dung demo prototype ban đầu, không phải kết quả hồi quy của bản mới. `increase_monitoring` xác nhận thay đổi trạng thái chính sách, chưa chứng minh tăng lượng telemetry; Gateway ba tuyến hiện đã triển khai, còn LLM inline không phải kiến trúc hiện hành.
+
+---
+
 ## 1. Mục tiêu demo
 
 Demo hiện tại nhằm chứng minh **adaptive feedback logic** của AI Agent, là nền tảng cho target architecture:
@@ -95,9 +105,6 @@ IP: 192.168.255.1
 
 ```text
 Cowrie SSH      : 2222
-HTTP Decoy      : 8080
-Database Decoy  : 3307
-Redis Decoy     : 6380
 Tool API        : 8000
 ```
 
@@ -563,6 +570,9 @@ Tóm tắt:
 Observe → Analyze → Decide → Route/Act → Adapt → Observe Again
 ```
 
+
+---
+
 ## So sánh Static và Adaptive Honeypot
 
 Nhóm đo 5 phiên SSH trong lab cho mỗi chế độ. Static ghi nhận trung bình **2 lệnh/phiên** và **0,756 giây/phiên**. Adaptive ghi nhận trung bình **3 lệnh/phiên** và **1,022 giây/phiên**.
@@ -651,4 +661,4 @@ Hai ảnh ngày 14/12/2026 cùng ghi nhận phiên kích hoạt `154eb2ac6d79` v
 | B8–B9 · Chuyển tuyến | [Mốc ghim IP](docs/demo/04-pin-evidence.webp), [Gateway chuyển sang Cowrie](docs/demo/05-gateway-cowrie.webp), [Cowrie ghi phiên SSH mới](docs/demo/06-cowrie-session.webp). |
 | B10 · Kiểm chứng cập nhật tệp mồi | [Cơ sở dữ liệu](docs/images/demo/db-config-before-after.webp), [cloud](docs/images/demo/cloud-keys-before-after.webp), [backup](docs/images/demo/backup-credentials-before-after.webp). |
 
-Bảng liên kết các minh chứng thực nghiệm hiện có với các nhóm bước tương ứng. Các ảnh thuộc những lượt kiểm thử khác nhau, chưa có đủ ảnh riêng của từng bước B1–B10 trên GitHub. Xem [kịch bản và checklist B1–B10](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/blob/docs/demo-b1-b10/WORKFLOW.md#44-demo-b1-b10).
+Bảng liên kết các minh chứng thực nghiệm hiện có với các nhóm bước tương ứng. Các ảnh thuộc những lượt kiểm thử khác nhau, chưa có đủ ảnh riêng của từng bước B1–B10 trên GitHub. Xem [kịch bản và checklist B1–B10](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/blob/f6a881f0b87e5d8ff33df56c85ec99d621ec61b2/WORKFLOW.md#44-demo-b1-b10).

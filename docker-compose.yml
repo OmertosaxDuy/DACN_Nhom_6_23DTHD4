@@ -3,7 +3,7 @@ services:
     image: cowrie/cowrie:latest
     container_name: dacn-cowrie
     ports:
-      - "2222:2222"
+      - "127.0.0.1:2222:2222"
       - "127.0.0.1:2226:2226"
     volumes:
       - ./cowrie/honeyfs:/cowrie/cowrie-git/honeyfs
@@ -16,13 +16,49 @@ services:
 
     restart: unless-stopped
 
+  ssh-decoy:
+    image: cowrie/cowrie:latest
+    environment:
+      COWRIE_HONEYPOT_BACKEND: shell
+      COWRIE_HONEYPOT_AUTH_CLASS: UserDB
+      COWRIE_HONEYPOT_CONTENTS_PATH: /cowrie/cowrie-git/honeyfs
+      COWRIE_SHELL_FILESYSTEM: /cowrie/cowrie-git/var/lib/cowrie/fs.pickle
+      COWRIE_SSH_LISTEN_ENDPOINTS: haproxy:tcp:2225:interface=0.0.0.0
+      COWRIE_OUTPUT_JSONLOG_ENABLED: "yes"
+    volumes:
+      - ./cowrie/ssh-decoy-userdb.txt:/cowrie/cowrie-git/etc/userdb.txt:ro
+      - ./cowrie/honeyfs/root:/cowrie/cowrie-git/honeyfs/root:ro
+      - ./cowrie/fs/fs.pickle:/cowrie/cowrie-git/var/lib/cowrie/fs.pickle:ro
+      - ssh_decoy_var:/cowrie/cowrie-git/var
+    networks:
+      - ssh_decoy_isolated
+    restart: unless-stopped
+
+  ssh-decoy-relay:
+    image: python:3.12-slim
+    command: ["python", "-u", "/relay.py"]
+    user: "65534:65534"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "127.0.0.1:2225:2225"
+    volumes:
+      - ./gateway/ssh_decoy_relay.py:/relay.py:ro
+    networks:
+      - default
+      - ssh_decoy_isolated
+    depends_on:
+      - ssh-decoy
+    restart: unless-stopped
+
   data-pipeline:
     build:
       context: ./data_pipeline
     container_name: dacn-data-pipeline
     volumes:
       - cowrie_var:/cowrie-data:ro
-      - decoy_logs:/decoy-data:ro     
+      - ssh_decoy_var:/ssh-decoy-data:ro
       - app_database:/database
     depends_on:
       - cowrie
@@ -34,7 +70,7 @@ services:
       context: ./tool_api
     container_name: dacn-tool-api
     ports:
-      - "8000:8000"
+      - "${DACN_TOOL_API_BIND:-127.0.0.1}:8000:8000"
     environment:
       TOOL_API_KEY: ${TOOL_API_KEY:?TOOL_API_KEY is required}
     volumes:
@@ -42,22 +78,6 @@ services:
       - ./cowrie/honeyfs:/deception/honeyfs
     depends_on:
       - data-pipeline
-
-    restart: unless-stopped
-
-  decoy-services:
-    build:
-      context: ./decoy_services
-
-    container_name: dacn-decoy-services
-
-    ports:
-      - "8080:8080"
-      - "3307:3307"
-      - "6380:6380"
-
-    volumes:
-      - decoy_logs:/logs
 
     restart: unless-stopped
 
@@ -75,4 +95,8 @@ services:
 volumes:
   cowrie_var:
   app_database:
-  decoy_logs:
+  ssh_decoy_var:
+
+networks:
+  ssh_decoy_isolated:
+    internal: true

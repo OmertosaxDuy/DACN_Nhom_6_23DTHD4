@@ -1,5 +1,13 @@
 # System Architecture
 
+## Kiến trúc hiện hành (25/12/2026)
+
+Xem sơ đồ và kết quả tổng hợp tại [README](README.md). Gateway TCP 2223 chọn Normal 2224 cho IP tin cậy, Decoy 2225 cho IP không tin cậy chưa ghim, Cowrie 2226 cho IP đã ghim. Hai tuyến mồi dùng cùng image nhưng cấu hình và nhật ký riêng. Agent xử lý telemetry bất đồng bộ, không phải LLM inline chặn từng gói tin. Python tính điểm rủi ro và kiểm tra chính sách; Qwen hỗ trợ phân loại và đề xuất phản ứng. Trạng thái ghim tác động lên kết nối mới. Chế độ Multi-IP tự phát hiện phiên và xử lý tuần tự.
+
+> Các mục bên dưới giữ lại thiết kế prototype và kiến trúc mục tiêu để đối chiếu lịch sử, không phải đặc tả đầy đủ của phiên bản hiện hành. Khi khác biệt, ưu tiên phần trên và mã nguồn tại commit tương ứng.
+
+---
+
 ## 1. Overview
 
 Kiến trúc mục tiêu của hệ thống là **AI-controlled Adaptive Cyber Deception**, trong đó AI Deception Agent nằm giữa attacker và Honeypot / Decoy Environment.
@@ -334,7 +342,6 @@ Attacker interaction continues
 Các capability tương lai có thể bao gồm:
 
 ```text
-route_to_decoy
 select_deception_profile
 redirect_service
 modify_decoy_exposure
@@ -350,9 +357,6 @@ Deception Environment gồm:
 
 ```text
 Cowrie SSH      : 2222
-HTTP Decoy      : 8080
-Database Decoy  : 3307
-Redis Decoy     : 6380
 ```
 
 Đây là nơi attacker trực tiếp tương tác.
@@ -615,9 +619,6 @@ Observe → Analyze → Decide → Act → Adapt → Observe Again
 │ Honeypot / Decoy Environment│
 │                              │
 │ Cowrie SSH                   │
-│ HTTP Decoy                   │
-│ Database Decoy               │
-│ Redis Decoy                  │
 └──────────────┬───────────────┘
                │
             Telemetry
