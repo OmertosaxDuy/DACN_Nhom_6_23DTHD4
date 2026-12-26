@@ -225,9 +225,12 @@ def command_for_classification(command):
 
 
 class AnalysisAgent:
-    def __init__(self, llm_client=None, model="qwen3:1.7b"):
+    def __init__(self, llm_client=None, model="qwen3:1.7b", *, evaluation_mode="hybrid"):
+        if evaluation_mode not in {"hybrid", "rule", "llm"}:
+            raise ValueError("Invalid evaluation mode")
         self.llm_client = llm_client
         self.model = model
+        self.evaluation_mode = evaluation_mode
 
     def _extract_json(self, text: str) -> dict:
         text = text.strip()
@@ -320,7 +323,7 @@ class AnalysisAgent:
             or []
         )
 
-        if not self.llm_client or not commands:
+        if self.evaluation_mode == "llm" or not self.llm_client or not commands:
             return self._analyze_batch(observation)
 
         commands = [
@@ -328,6 +331,7 @@ class AnalysisAgent:
         ]
         all_items = []
         detected_behaviors = []
+        abstained = False
 
         for index, command in enumerate(commands, start=1):
             print(
@@ -345,7 +349,9 @@ class AnalysisAgent:
             try:
                 result = self._classify_readonly_inventory(command, single_facts)
                 if result is None:
-                    result = analyze_cached(self, single_observation)
+                    result = (analyze_cached(self, single_observation) if self.evaluation_mode == "hybrid"
+                              else self._analyze_batch(single_observation))
+                abstained = abstained or result.get("abstain", False)
                 for analyzed_item in result.get("command_analysis", []):
                     analyzed_item.setdefault("classification_source", "llm")
             finally:
@@ -378,6 +384,7 @@ class AnalysisAgent:
             "facts": merged_facts,
             "evidence_count": len(detected_behaviors),
             "command_analysis": all_items,
+            **({"abstain": True} if abstained else {}),
         }
 
     def _analyze_batch(self, observation: dict) -> dict:
@@ -401,96 +408,134 @@ class AnalysisAgent:
                 "command_analysis": [],
             }
 
-        if (len(commands) == 1 and isinstance(commands[0], str)
-                and re.fullmatch(r"[ \t]*sleep[ \t]+[0-9]+[ \t]*", commands[0])):
-            return {
-                "evidence": [],
-                "facts": dict(
-                    facts, detected_behaviors=[], other_behaviors=[],
-                    suspicious_command_count=0, overall_confidence=0.0,
-                ),
-                "evidence_count": 0,
-                "command_analysis": [{
-                    "command": commands[0],
-                    "behaviors": [],
-                    "suspicious": False,
-                    "confidence": 1.0,
-                    "reason": "Log ghi nhận lệnh chờ theo thời gian.",
-                    "classification_source": "inventory_rule",
-                }],
-            }
+        if self.evaluation_mode != "llm":
+            if (len(commands) == 1 and isinstance(commands[0], str)
+                    and re.fullmatch(r"[ \t]*sleep[ \t]+[0-9]+[ \t]*", commands[0])):
+                return {
+                    "evidence": [],
+                    "facts": dict(
+                        facts, detected_behaviors=[], other_behaviors=[],
+                        suspicious_command_count=0, overall_confidence=0.0,
+                    ),
+                    "evidence_count": 0,
+                    "command_analysis": [{
+                        "command": commands[0],
+                        "behaviors": [],
+                        "suspicious": False,
+                        "confidence": 1.0,
+                        "reason": "Log ghi nhận lệnh chờ theo thời gian.",
+                        "classification_source": "inventory_rule",
+                    }],
+                }
 
-        # Chỉ nhận echo với một đối số literal, không có shell expansion.
-        literal_echo = (
-            len(commands) == 1
-            and isinstance(commands[0], str)
-            and re.fullmatch(
-                "\\s*echo[ \\t]+(?:'[^']*'|[A-Za-z0-9_./:@%+=,-]+)(?:[ \\t]+(?:'[^']*'|[A-Za-z0-9_./:@%+=,-]+))*\\s*",
-                commands[0],
-            ) is not None
-        )
-
-        if literal_echo:
-            merged_facts = dict(facts)
-            merged_facts.update({
-                "detected_behaviors": [],
-                "other_behaviors": [],
-                "suspicious_command_count": 0,
-                "overall_confidence": 0.0,
-            })
-
-            print(
-                "[ANALYSIS RULE] Literal echo; LLM skipped",
-                flush=True,
+            # Chỉ nhận echo với một đối số literal, không có shell expansion.
+            literal_echo = (
+                len(commands) == 1
+                and isinstance(commands[0], str)
+                and re.fullmatch(
+                    "\\s*echo[ \\t]+(?:'[^']*'|[A-Za-z0-9_./:@%+=,-]+)(?:[ \\t]+(?:'[^']*'|[A-Za-z0-9_./:@%+=,-]+))*\\s*",
+                    commands[0],
+                ) is not None
             )
 
-            return {
-                "evidence": [],
-                "facts": merged_facts,
-                "evidence_count": 0,
-                "command_analysis": [{
-                    "command": commands[0],
-                    "behaviors": [],
-                    "suspicious": False,
-                    "confidence": 1.0,
-                    "reason": "Lệnh echo chỉ in văn bản nguyên dạng.",
-                    "classification_source": "literal_echo_rule",
-                }],
-            }
-
-        if len(commands) == 1 and isinstance(commands[0], str):
-            if re.fullmatch(
-                r"[ \t]*echo[ \t]+'[^'\r\n]*'[ \t]+"
-                r">>?[ \t]+/tmp/[A-Za-z0-9_][A-Za-z0-9_.-]*[ \t]*",
-                commands[0],
-            ):
-                behaviors = ["file_write"]
+            if literal_echo:
                 merged_facts = dict(facts)
                 merged_facts.update({
-                    "detected_behaviors": behaviors,
+                    "detected_behaviors": [],
                     "other_behaviors": [],
                     "suspicious_command_count": 0,
                     "overall_confidence": 0.0,
                 })
-                print("[ANALYSIS RULE] Literal /tmp write; LLM skipped", flush=True)
+
+                print(
+                    "[ANALYSIS RULE] Literal echo; LLM skipped",
+                    flush=True,
+                )
+
                 return {
-                    "evidence": behaviors,
+                    "evidence": [],
                     "facts": merged_facts,
-                    "evidence_count": 1,
+                    "evidence_count": 0,
                     "command_analysis": [{
                         "command": commands[0],
-                        "behaviors": behaviors,
+                        "behaviors": [],
                         "suspicious": False,
                         "confidence": 1.0,
-                        "reason": "Lệnh echo ghi văn bản vào một tệp trong /tmp.",
-                        "classification_source": "literal_tmp_write_rule",
+                        "reason": "Lệnh echo chỉ in văn bản nguyên dạng.",
+                        "classification_source": "literal_echo_rule",
                     }],
                 }
 
-        if len(commands) == 1 and isinstance(commands[0], str):
-            download_tool = direct_download_tool(commands[0])
-            if download_tool:
-                behavior = "download_attempt"
+            if len(commands) == 1 and isinstance(commands[0], str):
+                if re.fullmatch(
+                    r"[ \t]*echo[ \t]+'[^'\r\n]*'[ \t]+"
+                    r">>?[ \t]+/tmp/[A-Za-z0-9_][A-Za-z0-9_.-]*[ \t]*",
+                    commands[0],
+                ):
+                    behaviors = ["file_write"]
+                    merged_facts = dict(facts)
+                    merged_facts.update({
+                        "detected_behaviors": behaviors,
+                        "other_behaviors": [],
+                        "suspicious_command_count": 0,
+                        "overall_confidence": 0.0,
+                    })
+                    print("[ANALYSIS RULE] Literal /tmp write; LLM skipped", flush=True)
+                    return {
+                        "evidence": behaviors,
+                        "facts": merged_facts,
+                        "evidence_count": 1,
+                        "command_analysis": [{
+                            "command": commands[0],
+                            "behaviors": behaviors,
+                            "suspicious": False,
+                            "confidence": 1.0,
+                            "reason": "Lệnh echo ghi văn bản vào một tệp trong /tmp.",
+                            "classification_source": "literal_tmp_write_rule",
+                        }],
+                    }
+
+            if len(commands) == 1 and isinstance(commands[0], str):
+                download_tool = direct_download_tool(commands[0])
+                if download_tool:
+                    behavior = "download_attempt"
+                    merged_facts = dict(facts)
+                    merged_facts.update({
+                        "detected_behaviors": [behavior],
+                        "other_behaviors": [],
+                        "suspicious_command_count": 1,
+                        "overall_confidence": 0.0,
+                    })
+                    operation = (
+                        "yêu cầu sao chép kho Git từ xa"
+                        if download_tool == "git clone"
+                        else "yêu cầu tải tệp qua HTTP(S)"
+                    )
+                    print(f"[ANALYSIS RULE] download_attempt · {download_tool}", flush=True)
+                    return {
+                        "evidence": [behavior],
+                        "facts": merged_facts,
+                        "evidence_count": 1,
+                        "command_analysis": [{
+                            "command": commands[0],
+                            "behaviors": [behavior],
+                            "suspicious": True,
+                            "confidence": 1.0,
+                            "reason": (
+                                f"{download_tool}: {operation}. "
+                                "Log lệnh ghi nhận yêu cầu, chưa xác nhận thành công."
+                            ),
+                            "classification_source": "direct_download_rule",
+                        }],
+                    }
+
+            # Exact reads of known lab artifacts; other commands use the LLM.
+            artifact_path = None
+            if len(commands) == 1 and isinstance(commands[0], str):
+                artifact_path = known_decoy_path(commands[0])
+
+            if artifact_path:
+                behavior = KNOWN_DECOY_READS[artifact_path]
                 merged_facts = dict(facts)
                 merged_facts.update({
                     "detected_behaviors": [behavior],
@@ -498,12 +543,10 @@ class AnalysisAgent:
                     "suspicious_command_count": 1,
                     "overall_confidence": 0.0,
                 })
-                operation = (
-                    "yêu cầu sao chép kho Git từ xa"
-                    if download_tool == "git clone"
-                    else "yêu cầu tải tệp qua HTTP(S)"
+                print(
+                    f"[ANALYSIS RULE] Known decoy read: {behavior}; LLM skipped",
+                    flush=True,
                 )
-                print(f"[ANALYSIS RULE] download_attempt · {download_tool}", flush=True)
                 return {
                     "evidence": [behavior],
                     "facts": merged_facts,
@@ -514,49 +557,19 @@ class AnalysisAgent:
                         "suspicious": True,
                         "confidence": 1.0,
                         "reason": (
-                            f"{download_tool}: {operation}. "
-                            "Log lệnh ghi nhận yêu cầu, chưa xác nhận thành công."
+                            f"Ghi nhận yêu cầu đọc trực tiếp tệp mồi "
+                            f"{artifact_path}, được phân loại là {behavior}."
                         ),
-                        "classification_source": "direct_download_rule",
+                        "classification_source": "known_decoy_read_rule",
                     }],
                 }
 
-        # Exact reads of known lab artifacts; other commands use the LLM.
-        artifact_path = None
-        if len(commands) == 1 and isinstance(commands[0], str):
-            artifact_path = known_decoy_path(commands[0])
+        if self.evaluation_mode == "rule":
+            return {"evidence": [], "facts": dict(facts, detected_behaviors=[]),
+                    "evidence_count": 0, "command_analysis": [], "abstain": True}
 
-        if artifact_path:
-            behavior = KNOWN_DECOY_READS[artifact_path]
-            merged_facts = dict(facts)
-            merged_facts.update({
-                "detected_behaviors": [behavior],
-                "other_behaviors": [],
-                "suspicious_command_count": 1,
-                "overall_confidence": 0.0,
-            })
-            print(
-                f"[ANALYSIS RULE] Known decoy read: {behavior}; LLM skipped",
-                flush=True,
-            )
-            return {
-                "evidence": [behavior],
-                "facts": merged_facts,
-                "evidence_count": 1,
-                "command_analysis": [{
-                    "command": commands[0],
-                    "behaviors": [behavior],
-                    "suspicious": True,
-                    "confidence": 1.0,
-                    "reason": (
-                        f"Ghi nhận yêu cầu đọc trực tiếp tệp mồi "
-                        f"{artifact_path}, được phân loại là {behavior}."
-                    ),
-                    "classification_source": "known_decoy_read_rule",
-                }],
-            }
-
-        model_commands = [command_for_classification(command) for command in commands]
+        model_commands = (list(commands) if self.evaluation_mode == "llm"
+                          else [command_for_classification(command) for command in commands])
         command_text = json.dumps(model_commands, ensure_ascii=False)
 
         prompt = f"""
@@ -880,6 +893,8 @@ as behavior names.
             ):
                 raise ValueError(f"{prefix}: reason must be non-empty text")
 
+            if self.evaluation_mode == "llm":
+                continue  # Schema checks remain; deterministic semantic corrections do not.
             download_tools = observed_download_tools(command)
             segments = simple_shell_segments(command)
             script_invocation = any(has_script_invocation(segment) for segment in segments)
