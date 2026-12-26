@@ -4,7 +4,21 @@
 
 Lê Duy · Lê Phi Hoàng · Phạm Nhật Huy | GVHD: ThS. Đinh Phương Nam
 
-**Xem nhanh:** [Video demo](https://youtu.be/zk3xCTRDRx8) · [Ảnh demo SSH và B1–B10](DEMO.md#bộ-ảnh-minh-chứng-demo-ssh-thật) · [Minh chứng B11 Multi-IP](experiments/MULTI_IP_EVIDENCE.md) · [Báo cáo thực nghiệm](experiments/EXPERIMENT_REPORT.md)
+## Tài liệu đồ án — Xem nhanh
+
+> **Dành cho giảng viên và hội đồng:** Báo cáo, slide thuyết trình và video demo được tập trung ngay tại đây.
+
+| Tài liệu | Nội dung | Truy cập |
+| :--- | :--- | :--- |
+| **📘 Báo cáo đồ án (Word)** | Kiến trúc, phương pháp, triển khai và thực nghiệm | [Xem file](./2380600334_L%C3%AA_Duy_Nh%C3%B3m_6.docx) · [Tải DOCX](https://raw.githubusercontent.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/main/2380600334_L%C3%AA_Duy_Nh%C3%B3m_6.docx) |
+| **📊 Slide thuyết trình (PowerPoint)** | Tổng quan hệ thống, kết quả và slide dự phòng phản biện | [Xem file](./Slide_DACN_Nhom6.pptx) · [Tải PPTX](https://raw.githubusercontent.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/main/Slide_DACN_Nhom6.pptx) |
+| **▶️ Video demo** | Minh họa hoạt động của hệ thống | [Xem trên YouTube](https://youtu.be/zk3xCTRDRx8) |
+| **🖼️ Minh chứng thực nghiệm** | Ảnh Dashboard, nhật ký SSH và các kịch bản B1–B10 | [Xem minh chứng](DEMO.md#bộ-ảnh-minh-chứng-demo-ssh-thật) |
+| **📋 Kiểm thử bổ sung Multi-IP** | Kết quả kiểm thử và ảnh minh chứng B11 | [Xem kết quả](experiments/MULTI_IP_EVIDENCE.md) |
+
+**Tài liệu kỹ thuật:** [Kiến trúc](ARCHITECTURE.md) · [Quy trình](WORKFLOW.md) · [Tool API](TOOL_API.md) · [Báo cáo thực nghiệm](experiments/EXPERIMENT_REPORT.md)
+
+---
 
 ## 1. Tổng quan
 
