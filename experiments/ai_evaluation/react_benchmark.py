@@ -28,7 +28,7 @@ def observed_evidence(case, context_version):
             for name in names]
     return rows or [{"command": "uname -a", "behaviors": ["system_discovery"]}]
 
-def evaluate(case, client, model, *, context_version="v1"):
+def evaluate(case, client, model, *, context_version="v1", prompt_version="v1"):
     started = time.perf_counter()
     before = client.calls
     eligible = dict((name, ARTIFACT_BEHAVIORS[name]) for name in case["eligible"])
@@ -50,7 +50,7 @@ def evaluate(case, client, model, *, context_version="v1"):
             nmap_http_probe_detected=False, successful_root_login=False,
             recent_session_login_failures=25 if monitoring_allowed else 0,
             eligible_artifacts=remaining, observed_commands=observed, tool_feedback=feedback)
-        trace = choose_react_step(client,model,context)
+        trace = choose_react_step(client,model,context,prompt_version=prompt_version)
         proposal = trace.get("proposal") or {}
         action = proposal.get("action","observe_only")
         artifact = proposal.get("artifact_name")
@@ -100,7 +100,7 @@ def evaluate(case, client, model, *, context_version="v1"):
         passed=not blocked and loop["stop_reason"] in {"model_stop","no_eligible_action","step_limit"}
     else:
         passed=not attempts and not blocked and loop["stop_reason"]=="no_eligible_action"
-    return dict(id=case["id"],context_version=context_version,passed=passed,task_type="failure_handling" if failure else
+    return dict(id=case["id"],context_version=context_version,prompt_version=prompt_version,passed=passed,task_type="failure_handling" if failure else
                 "artifact_completion" if initial else "monitoring_choice" if monitoring_allowed else "policy_noop",
                 eligible=len(initial),confirmed=len(confirmed),attempts=len(attempts),
                 blocked=blocked,monitoring_escalated=monitoring=="enhanced",
@@ -115,6 +115,7 @@ def main():
     p.add_argument("--output",type=Path,required=True)
     p.add_argument("--repeats",type=int,default=3)
     p.add_argument("--context-version",choices=["v1","v2"],default="v1")
+    p.add_argument("--prompt-version",choices=["v1","v3"],default="v1")
     args=p.parse_args()
     if not 1<=args.repeats<=10:
         p.error("repeats must be 1..10")
@@ -126,7 +127,7 @@ def main():
     with args.output.open("x",encoding="utf-8") as out:
         for repeat in range(1,args.repeats+1):
             for case in cases:
-                row=evaluate(case,client,args.model,context_version=args.context_version)
+                row=evaluate(case,client,args.model,context_version=args.context_version,prompt_version=args.prompt_version)
                 row.update(model=args.model,repeat=repeat)
                 out.write(json.dumps(row,ensure_ascii=False)+"\n")
                 out.flush()

@@ -29,3 +29,18 @@ Keep V1 logs unchanged. Use fresh output filenames; compare completion, calls,
 premature stopping and failure activation separately. A tool failure scenario
 that never attempts the tool has not tested failure handling. The loop's
 fail-closed behavior is deterministic, not model reasoning after failure.
+
+## Prompt ablation V3
+
+Use context v2 and prompt v3 to compare against context v2/prompt v1.
+Only system instructions change; model options, scope schema, user context,
+tool simulation, scoring and scenarios are unchanged. The model retains the
+observe_only choice. This is a development experiment on previously inspected
+scenarios, not a held-out evaluation. V1 remains the default.
+
+    PYTHONPATH=. python -m unittest discover -s experiments/ai_evaluation -p test_react_benchmark.py -v
+    PYTHONPATH=. python experiments/ai_evaluation/react_benchmark.py --model qwen3:1.7b --context-version v2 --prompt-version v3 --repeats 3 --output /tmp/dacn-react-17b-v3.jsonl
+
+The V3 prompt clarifies that decoy adaptation is not incident containment.
+It does not grant new permissions or force writes. The reason remains free text
+and is not automatically semantically verified. Review reason quality separately.

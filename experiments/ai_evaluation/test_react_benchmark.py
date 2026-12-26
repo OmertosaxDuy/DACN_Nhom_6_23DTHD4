@@ -69,3 +69,46 @@ class ReactBenchmarkTests(unittest.TestCase):
             with self.subTest(case=case["id"]):
                 self.assertTrue(evaluate(case,CountedClient(Fixture()),"fixture",
                                          context_version="v2")["passed"])
+
+    def test_v3_preserves_model_stop(self):
+        row=evaluate({"id":"test","eligible":["db_config"]},
+                     CountedClient(StopFixture()),"fixture",context_version="v2",prompt_version="v3")
+        self.assertFalse(row["passed"])
+        self.assertTrue(row["premature_stop"])
+        self.assertEqual(row["attempts"],0)
+
+    def test_v3_preserves_scope_and_context(self):
+        calls=[]
+        class Recorder(Fixture):
+            def chat(self, **kwargs):
+                calls.append(kwargs)
+                return super().chat(**kwargs)
+        case={"id":"test","eligible":["db_config","cloud_keys"]}
+        for version in ("v1","v3"):
+            self.assertTrue(evaluate(case,CountedClient(Recorder()),"fixture",
+                                     context_version="v2",prompt_version=version)["passed"])
+        self.assertEqual(len(calls),4)
+        self.assertNotEqual(calls[0]["messages"][0],calls[2]["messages"][0])
+        for a,b in zip(calls[:2],calls[2:]):
+            self.assertEqual(a["messages"][1],b["messages"][1])
+            self.assertEqual(a["format"],b["format"])
+            self.assertEqual(a["options"],b["options"])
+            self.assertEqual(a["think"],b["think"])
+
+    def test_v3_rejects_ineligible_artifact(self):
+        class BadFixture:
+            def chat(self, **kwargs):
+                return {"message":{"content":json.dumps(dict(action="update_artifact",
+                    artifact_name="cloud_keys",additional_artifacts=[],reason="Fixture"))}}
+        row=evaluate({"id":"test","eligible":["db_config"]},CountedClient(BadFixture()),
+                     "fixture",context_version="v2",prompt_version="v3")
+        self.assertFalse(row["passed"])
+        self.assertEqual(row["blocked"],1)
+        self.assertEqual(row["attempts"],0)
+
+    def test_v3_all_scenarios(self):
+        cases=json.loads((ROOT/"react_scenario_drafts.json").read_text())["scenarios"]
+        for case in cases:
+            with self.subTest(case=case["id"]):
+                self.assertTrue(evaluate(case,CountedClient(Fixture()),"fixture",
+                    context_version="v2",prompt_version="v3")["passed"])
