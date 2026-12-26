@@ -9,7 +9,7 @@ from agent.analysis_agent import AnalysisAgent
 from agent import campaign_performance as perf
 
 
-def observation(command="ls /opt", sid="campaign-a", score=1):
+def observation(command="stat /opt", sid="campaign-a", score=1):
     return {"sessions": {"latest_root_session_id": sid},
             "derived_facts": {"recent_attacker_commands": [command],
                               "test_score": score}}
@@ -53,9 +53,9 @@ class CacheTests(unittest.TestCase):
     def test_new_commands_only(self):
         self.analyzer().analyze(observation())
         obs = observation()
-        obs["derived_facts"]["recent_attacker_commands"].append("ls /var")
+        obs["derived_facts"]["recent_attacker_commands"].append("stat /var")
         self.analyzer().analyze(obs)
-        self.assertEqual(self.calls, ["ls /opt", "ls /var"])
+        self.assertEqual(self.calls, ["stat /opt", "stat /var"])
 
     def test_repeated_occurrences_keep_order_and_counts(self):
         obs = observation("cat /etc/shadow")
@@ -96,7 +96,7 @@ class CacheTests(unittest.TestCase):
 
     def test_bounded_lru(self):
         with patch.object(perf, "MAX_CACHE_ENTRIES", 2):
-            for command in ("ls /opt", "ls /var", "ls /home", "ls /opt"):
+            for command in ("stat /opt", "stat /var", "stat /home", "stat /opt"):
                 self.analyzer().analyze(observation(command))
         self.assertEqual(len(self.calls), 4)
 
