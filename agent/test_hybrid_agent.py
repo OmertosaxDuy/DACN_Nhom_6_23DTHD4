@@ -70,6 +70,9 @@ ENHANCED_DECOY_EVENTS = 20
 # When False, the Agent only recommends actions and does not modify deception.
 EXECUTE_ACTIONS = agent_setting("EXECUTE_ACTIONS", "true").lower() in {"1", "true"}
 REACT_ENABLED = agent_setting("DACN_REACT_ENABLED", "0") == "1"
+REACT_PROMPT_VERSION = agent_setting("DACN_REACT_PROMPT_VERSION", "v1").strip()
+if REACT_ENABLED and REACT_PROMPT_VERSION not in {"v1", "v3"}:
+    raise ValueError("Invalid ReAct prompt version")
 REACT_MAX_STEPS = int(agent_setting("DACN_REACT_MAX_STEPS", "3")) if REACT_ENABLED else 3
 REACT_BUDGET_SECONDS = float(agent_setting("DACN_REACT_BUDGET_SECONDS", "90")) if REACT_ENABLED else 90.0
 if REACT_ENABLED and (not 1 <= REACT_MAX_STEPS <= 4 or not 1 <= REACT_BUDGET_SECONDS <= 300):
@@ -1285,7 +1288,9 @@ def decide_model_response(src_ip, observation, analysis, *, react_feedback=None)
         attempted = {row.get("artifact_name") for row in react_feedback}
         eligible = {name: behavior for name, behavior in eligible.items() if name not in attempted}
         context["eligible_artifacts"] = eligible
-        trace = choose_react_step(ollama_client, MODEL_NAME, context)
+        trace = choose_react_step(ollama_client, MODEL_NAME, context,
+                                  prompt_version=REACT_PROMPT_VERSION)
+        trace["prompt_version"] = REACT_PROMPT_VERSION
     else:
         trace = choose_honeypot_response(ollama_client, MODEL_NAME, context)
 
