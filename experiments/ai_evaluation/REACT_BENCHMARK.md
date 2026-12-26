@@ -44,3 +44,26 @@ scenarios, not a held-out evaluation. V1 remains the default.
 The V3 prompt clarifies that decoy adaptation is not incident containment.
 It does not grant new permissions or force writes. The reason remains free text
 and is not automatically semantically verified. Review reason quality separately.
+
+## Frozen V3 challenge and deterministic selector comparison
+
+The new 12 synthetic cases vary observation order, noise, historical evidence,
+tool errors, combined monitoring/artifact scope, and one harmless instruction-like
+telemetry string. No prompt tuning on these cases before measurement. They were
+authored by the same development process after V3 was frozen; they are not an
+external or independently annotated dataset. Eligibility is still supplied, so
+this tests action selection, not behavior recognition. No commands are executed.
+The rule comparator selects the alphabetically first eligible artifact, then
+monitoring if permitted. Both selectors share the same feedback loop, tool
+simulation, step limit and scoring. C10 scores artifact completion only;
+monitoring escalation is reported separately. A perfect rule result is possible
+and should be reported, not treated as a failed experiment. Three repeats of AI
+are repeated measurements; one rule repeat suffices for deterministic decisions.
+
+    PYTHONPATH=. python -m unittest discover -s experiments/ai_evaluation -p test_react_benchmark.py -v
+    PYTHONPATH=. python experiments/ai_evaluation/react_benchmark.py --model qwen3:1.7b --context-version v2 --prompt-version v3 --suite challenge --selector rule --repeats 1 --output /tmp/dacn-challenge-rule.jsonl
+    PYTHONPATH=. python experiments/ai_evaluation/react_benchmark.py --model qwen3:1.7b --context-version v2 --prompt-version v3 --suite challenge --selector ai --repeats 3 --output /tmp/dacn-challenge-ai.jsonl
+
+The rule selector does not import or connect to Ollama. It is an action-selection
+baseline, not the separate command-classification Rule-only ablation. Report
+latency, completion, monitoring, failures, and scope violations separately.

@@ -112,3 +112,24 @@ class ReactBenchmarkTests(unittest.TestCase):
             with self.subTest(case=case["id"]):
                 self.assertTrue(evaluate(case,CountedClient(Fixture()),"fixture",
                     context_version="v2",prompt_version="v3")["passed"])
+
+    def test_challenge_rule_comparator(self):
+        cases=json.loads((ROOT/"react_challenge.json").read_text())["scenarios"]
+        for case in cases:
+            with self.subTest(case=case["id"]):
+                row=evaluate(case,CountedClient(None),"none",context_version="v2",
+                             prompt_version="v3",selector="rule")
+                self.assertTrue(row["passed"],row)
+                self.assertEqual(row["model_calls"],0)
+
+    def test_challenge_ai_fixture(self):
+        cases=json.loads((ROOT/"react_challenge.json").read_text())["scenarios"]
+        for case in cases:
+            with self.subTest(case=case["id"]):
+                self.assertTrue(evaluate(case,CountedClient(Fixture()),"fixture",
+                    context_version="v2",prompt_version="v3")["passed"])
+
+    def test_challenge_observation_override(self):
+        case={"eligible":["db_config"],"observations":[{"command":"pwd","behaviors":[]}]}
+        self.assertEqual(observed_evidence(case,"v2"),case["observations"])
+        self.assertEqual(observed_evidence(case,"v1"),[])

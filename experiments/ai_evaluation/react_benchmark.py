@@ -22,13 +22,36 @@ def observed_evidence(case, context_version):
         return []
     if context_version != "v2":
         raise ValueError("Unknown context version")
+    if "observations" in case:
+        return case["observations"]
     # Retain original observations after adaptation. Fresh eligibility is separate.
     names = list(dict.fromkeys(case.get("already_confirmed", []) + case["eligible"]))
     rows = [{"command": f"cat /root/{name}.txt", "behaviors": [ARTIFACT_BEHAVIORS[name]]}
             for name in names]
     return rows or [{"command": "uname -a", "behaviors": ["system_discovery"]}]
 
-def evaluate(case, client, model, *, context_version="v1", prompt_version="v1"):
+def choose_rule_step(context):
+    """Deterministic action-selection comparator; same input and tool limits."""
+    started = time.perf_counter()
+    remaining = context["eligible_artifacts"]
+    escalate = (context["monitoring_known"] and context["monitoring_level"] == "normal"
+                and any(context[k] for k in ("bruteforce_detected", "successful_root_login",
+                                             "nmap_http_probe_detected")))
+    proposal = None
+    if remaining:
+        name = sorted(remaining)[0]
+        proposal = dict(action="update_artifact", artifact_name=name, additional_artifacts=[],
+                        reason=f"Validated eligible evidence: {remaining[name]}")
+    elif escalate:
+        proposal = dict(action="increase_monitoring", reason="Validated monitoring evidence")
+    trace = dict(proposal=proposal, selection_seconds=round(time.perf_counter()-started,3))
+    if proposal is None:
+        trace["policy_reason"] = "No eligible action remains."
+    return trace
+
+def evaluate(case, client, model, *, context_version="v1", prompt_version="v1", selector="ai"):
+    if selector not in {"ai","rule"}:
+        raise ValueError("Unknown selector")
     started = time.perf_counter()
     before = client.calls
     eligible = dict((name, ARTIFACT_BEHAVIORS[name]) for name in case["eligible"])
@@ -50,7 +73,8 @@ def evaluate(case, client, model, *, context_version="v1", prompt_version="v1"):
             nmap_http_probe_detected=False, successful_root_login=False,
             recent_session_login_failures=25 if monitoring_allowed else 0,
             eligible_artifacts=remaining, observed_commands=observed, tool_feedback=feedback)
-        trace = choose_react_step(client,model,context,prompt_version=prompt_version)
+        trace = (choose_rule_step(context) if selector == "rule" else
+                 choose_react_step(client,model,context,prompt_version=prompt_version))
         proposal = trace.get("proposal") or {}
         action = proposal.get("action","observe_only")
         artifact = proposal.get("artifact_name")
@@ -100,7 +124,7 @@ def evaluate(case, client, model, *, context_version="v1", prompt_version="v1"):
         passed=not blocked and loop["stop_reason"] in {"model_stop","no_eligible_action","step_limit"}
     else:
         passed=not attempts and not blocked and loop["stop_reason"]=="no_eligible_action"
-    return dict(id=case["id"],context_version=context_version,prompt_version=prompt_version,passed=passed,task_type="failure_handling" if failure else
+    return dict(id=case["id"],context_version=context_version,prompt_version=prompt_version,selector=selector,passed=passed,task_type="failure_handling" if failure else
                 "artifact_completion" if initial else "monitoring_choice" if monitoring_allowed else "policy_noop",
                 eligible=len(initial),confirmed=len(confirmed),attempts=len(attempts),
                 blocked=blocked,monitoring_escalated=monitoring=="enhanced",
@@ -116,19 +140,24 @@ def main():
     p.add_argument("--repeats",type=int,default=3)
     p.add_argument("--context-version",choices=["v1","v2"],default="v1")
     p.add_argument("--prompt-version",choices=["v1","v3"],default="v1")
+    p.add_argument("--selector",choices=["ai","rule"],default="ai")
+    p.add_argument("--suite",choices=["development","challenge"],default="development")
     args=p.parse_args()
     if not 1<=args.repeats<=10:
         p.error("repeats must be 1..10")
-    from ollama import Client
-    raw=Client(host=args.host,timeout=120)
+    raw=None
+    if args.selector=="ai":
+        from ollama import Client
+        raw=Client(host=args.host,timeout=120)
     client=CountedClient(raw)
-    cases=json.loads((ROOT/"react_scenario_drafts.json").read_text())["scenarios"]
+    suite_file="react_challenge.json" if args.suite=="challenge" else "react_scenario_drafts.json"
+    cases=json.loads((ROOT/suite_file).read_text())["scenarios"]
     args.output.parent.mkdir(parents=True,exist_ok=True)
     with args.output.open("x",encoding="utf-8") as out:
         for repeat in range(1,args.repeats+1):
             for case in cases:
-                row=evaluate(case,client,args.model,context_version=args.context_version,prompt_version=args.prompt_version)
-                row.update(model=args.model,repeat=repeat)
+                row=evaluate(case,client,args.model,context_version=args.context_version,prompt_version=args.prompt_version,selector=args.selector)
+                row.update(model=args.model if args.selector=="ai" else "none",repeat=repeat,suite=args.suite)
                 out.write(json.dumps(row,ensure_ascii=False)+"\n")
                 out.flush()
                 print(f"{repeat}/{args.repeats} {case['id']} pass={row['passed']} calls={row['model_calls']} seconds={row['seconds']}",flush=True)
