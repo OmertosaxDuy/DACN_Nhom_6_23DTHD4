@@ -19,6 +19,22 @@ def result():
 
 
 class DashboardTests(unittest.TestCase):
+    def test_observed_ips_group_and_sort_recent_activity(self):
+        rows = data.observed_ip_rows([
+            {"session_id": "a", "src_ip": "192.0.2.1", "start_time": "2026-01-01T01:00:00", "end_time": "2026-01-01T01:10:00"},
+            {"session_id": "b", "src_ip": "192.0.2.2", "start_time": "2026-01-01T02:00:00", "end_time": None},
+            {"session_id": "c", "src_ip": "192.0.2.1", "start_time": "2026-01-01T03:00:00", "end_time": None},
+            {"session_id": "d", "src_ip": "invalid"},
+        ])
+        self.assertEqual([row["src_ip"] for row in rows], ["192.0.2.1", "192.0.2.2"])
+        self.assertEqual(rows[0]["sessions"], 2)
+        self.assertEqual(rows[0]["open_sessions"], 1)
+
+    def test_observed_ips_empty_and_invalid_response(self):
+        self.assertEqual(data.observed_ip_rows([]), [])
+        with self.assertRaises(ValueError):
+            data.observed_ip_rows(None)
+
     def test_source_counts_keep_unknown_and_cache_distinct(self):
         row = telemetry.summarize(result(), "192.168.255.130", 0.1, 2.5)
         self.assertEqual(row["source_counts"], dict(rule=1, llm=1, cache=1, unknown=1))

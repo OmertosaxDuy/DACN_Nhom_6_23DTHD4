@@ -56,7 +56,20 @@ if not admin_token:
     st.error("Thiếu DACN_PIN_ADMIN_TOKEN. Hãy đặt mã quản trị khi khởi chạy.")
     st.stop()
 with st.container(key="mang_moi_admin_token"):
-    entered_token = st.text_input("Mã quản trị", type="password")
+    if "_routing_admin_token" not in st.session_state:
+        st.session_state["_routing_admin_token"] = st.session_state.get("dacn_session_admin_token", "")
+    def save_admin_token():
+        candidate = st.session_state["_routing_admin_token"]
+        if hmac.compare_digest(candidate.encode(), admin_token.encode()):
+            st.session_state["dacn_session_admin_token"] = candidate
+        else:
+            st.session_state.pop("dacn_session_admin_token", None)
+    entered_token = st.text_input("Mã quản trị", type="password", key="_routing_admin_token",
+                                  on_change=save_admin_token)
+    if st.button("Xóa mã quản trị khỏi phiên", key="forget_routing_token"):
+        st.session_state.pop("dacn_session_admin_token", None)
+        st.session_state.pop("_routing_admin_token", None)
+        st.rerun()
 if not hmac.compare_digest(entered_token.encode(), admin_token.encode()):
     if entered_token:
         st.error("Mã quản trị không đúng.")

@@ -6,7 +6,7 @@ import sqlite3
 
 import streamlit as st
 from dashboard.progress import read_progress
-from dashboard.data import ROUTE_LABELS, event_timestamp
+from dashboard.data import ROUTE_LABELS, event_timestamp, observed_ip_rows
 
 from dashboard.night_theme import apply_night_theme, render_heading, render_identity
 from dashboard.data import (API, segment, valid_ip, local_cycles, recent_gateway_connections,
@@ -168,11 +168,18 @@ with st.sidebar:
     st.markdown("**Kết nối dữ liệu**")
     base_url = st.text_input("Tool API", value="http://127.0.0.1:8000", disabled=True,
                              help="Kết nối được thực hiện từ tiến trình dashboard trên Tester.")
-    api_key = st.text_input("Tool API key", type="password", help="Dùng key hiện có; không lưu vào mã nguồn hay file cấu hình dashboard.")
-    ip_text = st.text_input(
-        "IP nguồn cần điều tra", value="192.168.255.130",
-        help="Bộ lọc chỉ áp dụng cho phần Điều tra phiên.",
-    )
+    # Widget keys are page-scoped; the separate session key survives page navigation.
+    if "_overview_api_key" not in st.session_state:
+        st.session_state["_overview_api_key"] = st.session_state.get("dacn_session_api_key", "")
+    def save_api_key():
+        st.session_state["dacn_session_api_key"] = st.session_state["_overview_api_key"]
+    api_key = st.text_input("Tool API key", type="password", key="_overview_api_key",
+                            on_change=save_api_key,
+                            help="Chỉ giữ trong phiên trình duyệt hiện tại; không lưu vào file.")
+    if st.button("Xóa API key khỏi phiên", key="forget_overview_key"):
+        st.session_state.pop("dacn_session_api_key", None)
+        st.session_state.pop("_overview_api_key", None)
+        st.rerun()
     presentation_mode = st.toggle("Chế độ trình chiếu", value=True)
     auto_refresh = st.toggle("Tự cập nhật mỗi 5 giây", value=True)
     follow_latest = st.toggle(
@@ -408,7 +415,6 @@ def render_model_response(cycle, verified_artifact_ids):
 
 
 try:
-    src_ip = valid_ip(ip_text)
     api = API(base_url, api_key)
 except ValueError as error:
     st.error(str(error))
@@ -518,9 +524,43 @@ def render_dashboard():
     try:
         statistics = api.get("/statistics")  # Authenticated before local logs are read.
         health = api.get("/health")
-        sessions = api.get(f"/ips/{segment(src_ip)}/sessions").get("sessions", [])
+        ip_rows = observed_ip_rows(api.get("/agent-sessions").get("sessions"))
+
     except ValueError as error:
         st.error(str(error) + ". Kiểm tra API key và địa chỉ API.")
+        return
+
+    st.markdown("### Nguồn quan sát Multi-IP")
+    c1, c2, c3 = st.columns(3)
+    c1.metric("IP có phiên đã ghi nhận", len(ip_rows))
+    c2.metric("Phiên đã ghi nhận", sum(row["sessions"] for row in ip_rows))
+    c3.metric("Phiên chưa có thời điểm đóng", sum(row["open_sessions"] for row in ip_rows))
+    st.caption("Tổng hợp từ phiên telemetry; không phải số kết nối TCP đang mở hay số IP đã được AI phân tích.")
+    if not ip_rows:
+        st.info("Chưa có phiên telemetry để điều tra.")
+        return
+    with st.expander("Danh sách IP quan sát", expanded=not presentation_mode):
+        st.dataframe([{"IP nguồn": row["src_ip"], "Số phiên": row["sessions"],
+                       "Chưa đóng": row["open_sessions"],
+                       "Hoạt động gần nhất": display_time(row["latest_activity"])}
+                      for row in ip_rows], hide_index=True, width="stretch")
+    ips = [row["src_ip"] for row in ip_rows]
+    auto_ip = st.toggle("Tự theo dõi IP hoạt động gần nhất", key="dacn_auto_ip", value=True)
+    selected = st.session_state.get("dacn_selected_ip")
+    if auto_ip or selected not in ips:
+        selected = ips[0]
+    if auto_ip:
+        src_ip = selected
+        st.caption(f"IP đang xem tự động · {src_ip}")
+    else:
+        if st.session_state.get("_overview_ip_select") not in ips:
+            st.session_state["_overview_ip_select"] = selected
+        src_ip = st.selectbox("Chọn IP xem chi tiết", ips, key="_overview_ip_select")
+    st.session_state["dacn_selected_ip"] = src_ip
+    try:
+        sessions = api.get(f"/ips/{segment(src_ip)}/sessions").get("sessions", [])
+    except ValueError as error:
+        st.error(str(error))
         return
 
     render_analysis_progress(src_ip, sessions)
