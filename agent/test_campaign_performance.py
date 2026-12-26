@@ -1,6 +1,5 @@
 """Offline regression checks: no API, SSH or model service calls."""
 import json
-import re
 import unittest
 from copy import deepcopy
 from types import SimpleNamespace
@@ -10,7 +9,7 @@ from agent.analysis_agent import AnalysisAgent
 from agent import campaign_performance as perf
 
 
-def observation(command="uname -a", sid="campaign-a", score=1):
+def observation(command="ls /opt", sid="campaign-a", score=1):
     return {"sessions": {"latest_root_session_id": sid},
             "derived_facts": {"recent_attacker_commands": [command],
                               "test_score": score}}
@@ -28,8 +27,12 @@ class CacheTests(unittest.TestCase):
 
         def chat(**kwargs):
             prompt = kwargs["messages"][0]["content"]
-            command = prompt.rsplit("Observed commands:\n", 1)[1].splitlines()[0]
-            command = re.sub(r"^1\. ", "", command)
+            commands, _ = json.JSONDecoder().raw_decode(
+                prompt.rsplit("Observed commands:\n", 1)[1].lstrip())
+            self.assertEqual(len(commands), 1)
+            command = commands[0]
+            self.assertEqual(kwargs["format"]["properties"]["command_analysis"]["items"]
+                             ["properties"]["command"]["enum"], commands)
             self.calls.append(command)
             behaviors = ["credential_discovery"] if "shadow" in command else ["system_discovery"]
             return {"message": {"content": json.dumps({"command_analysis": [{
@@ -50,9 +53,9 @@ class CacheTests(unittest.TestCase):
     def test_new_commands_only(self):
         self.analyzer().analyze(observation())
         obs = observation()
-        obs["derived_facts"]["recent_attacker_commands"].append("ps aux")
+        obs["derived_facts"]["recent_attacker_commands"].append("ls /var")
         self.analyzer().analyze(obs)
-        self.assertEqual(self.calls, ["uname -a", "ps aux"])
+        self.assertEqual(self.calls, ["ls /opt", "ls /var"])
 
     def test_repeated_occurrences_keep_order_and_counts(self):
         obs = observation("cat /etc/shadow")
@@ -93,7 +96,7 @@ class CacheTests(unittest.TestCase):
 
     def test_bounded_lru(self):
         with patch.object(perf, "MAX_CACHE_ENTRIES", 2):
-            for command in ("uname -a", "ps aux", "id", "uname -a"):
+            for command in ("ls /opt", "ls /var", "ls /home", "ls /opt"):
                 self.analyzer().analyze(observation(command))
         self.assertEqual(len(self.calls), 4)
 
@@ -103,9 +106,25 @@ class CacheTests(unittest.TestCase):
         self.assertFalse(result["command_analysis"][0]["suspicious"])
 
     def test_compound_echo_and_expansion_do_not_use_literal_rule(self):
-        for command in ("echo marker; cat /etc/shadow", "echo $(id)", "echo marker > /tmp/a"):
-            self.analyzer().analyze(observation(command))
-        self.assertEqual(len(self.calls), 3)
+        compound = self.analyzer().analyze(observation("echo marker; cat /etc/shadow"))
+        self.assertEqual([row["command"] for row in compound["command_analysis"]],
+                         ["echo marker", "cat /etc/shadow"])
+        self.assertEqual(compound["command_analysis"][0]["classification_source"], "literal_echo_rule")
+        self.assertTrue(compound["command_analysis"][1]["suspicious"])
+        for command in ("echo $(id)", "echo marker > /tmp/a"):
+            result = self.analyzer().analyze(observation(command))
+            self.assertEqual(result["command_analysis"][0]["command"], command)
+            self.assertEqual(result["command_analysis"][0]["classification_source"], "llm")
+        self.assertEqual(self.calls, ["cat /etc/shadow", "echo $(id)", "echo marker > /tmp/a"])
+
+    def test_inventory_rules_bypass_llm_and_preserve_current_facts(self):
+        for command, behavior in (("uname -a", "system_discovery"),
+                                  ("ps aux", "system_discovery"), ("id", "account_discovery")):
+            result = self.analyzer().analyze(observation(command, score=99))
+            self.assertEqual(result["facts"]["test_score"], 99)
+            self.assertEqual(result["command_analysis"][0]["classification_source"], "inventory_rule")
+            self.assertEqual(result["facts"]["detected_behaviors"], [behavior])
+        self.assertEqual(self.calls, [])
 
     def test_known_decoy_read_still_uses_rule(self):
         result = self.analyzer().analyze(observation("cat /root/db_config.txt"))
