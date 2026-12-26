@@ -1,0 +1,7 @@
+# Match the native Streamlit background to the shipped dark dashboard.
+[theme]
+base = "dark"
+backgroundColor = "#061321"
+secondaryBackgroundColor = "#091827"
+textColor = "#f0f4fa"
+primaryColor = "#94d6ff"

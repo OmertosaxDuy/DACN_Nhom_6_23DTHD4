@@ -44,6 +44,14 @@ def render_heading(title, description):
 
 
 _STYLES = """
+/* Keep the previous data visible at full contrast while a fragment reruns.
+   Streamlit 1.50 marks element containers with data-stale="true".
+   Do not override pointer-events or visibility: stale controls retain native
+   interaction safeguards, and failed refreshes still show their errors. */
+.stApp [data-testid="stElementContainer"][data-stale="true"] {
+    opacity: 1 !important;
+    transition: none !important;
+}
 :root {
     --mm-night: #061321;
     --mm-side: #091827;

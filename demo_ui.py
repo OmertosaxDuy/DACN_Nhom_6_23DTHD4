@@ -181,7 +181,7 @@ with st.sidebar:
         st.session_state.pop("_overview_api_key", None)
         st.rerun()
     presentation_mode = st.toggle("Chế độ trình chiếu", value=True)
-    auto_refresh = st.toggle("Tự cập nhật mỗi 5 giây", value=True)
+    auto_refresh = st.toggle("Cập nhật dữ liệu tự động (5 giây)", value=True, help="Giữ nội dung cũ hiển thị trong khi phần dữ liệu được cập nhật.")
     follow_latest = st.toggle(
         "Theo phiên mới nhất", value=True, key="follow_latest"
     )

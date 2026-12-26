@@ -75,7 +75,7 @@ if not hmac.compare_digest(entered_token.encode(), admin_token.encode()):
         st.error("Mã quản trị không đúng.")
     st.stop()
 
-auto_refresh = st.toggle("Tự cập nhật mỗi 5 giây", value=True)
+auto_refresh = st.toggle("Cập nhật dữ liệu tự động (5 giây)", value=True, help="Giữ nội dung cũ hiển thị trong khi phần dữ liệu được cập nhật.")
 
 
 def pin_time(timestamp):
