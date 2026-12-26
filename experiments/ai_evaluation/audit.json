@@ -1,0 +1,69 @@
+{
+  "source": "zyw-286/shell-attack-evolution-dataset",
+  "revision": "d5f7fe120ebd921e04026b6348c3ec5d399c5df6",
+  "license": "CC BY 4.0 (dataset card)",
+  "seed": 26122026,
+  "target": 400,
+  "rows": 17159,
+  "unique_commands": 17101,
+  "duplicates_between_periods": 58,
+  "frequency_sum": 98576,
+  "periods": [
+    {
+      "period": "2021_2022",
+      "rows": 12923,
+      "unique_within": 12923,
+      "valid": 12923,
+      "frequency_sum": 65317,
+      "complex": 11939,
+      "missing_complex_pattern": 1,
+      "retained_after_global_dedup": 12923,
+      "duplicates_previous_period": 0
+    },
+    {
+      "period": "2024",
+      "rows": 4236,
+      "unique_within": 4236,
+      "valid": 4236,
+      "frequency_sum": 33259,
+      "complex": 3491,
+      "missing_complex_pattern": 0,
+      "retained_after_global_dedup": 4178,
+      "duplicates_previous_period": 58
+    }
+  ],
+  "strata": [
+    {
+      "group": "2021_2022/complex",
+      "population": 11939,
+      "sample": 279,
+      "population_share": 0.6981463072334951,
+      "sample_share": 0.6975
+    },
+    {
+      "group": "2021_2022/simple",
+      "population": 984,
+      "sample": 23,
+      "population_share": 0.05754049470791182,
+      "sample_share": 0.0575
+    },
+    {
+      "group": "2024/complex",
+      "population": 3471,
+      "sample": 81,
+      "population_share": 0.20297058651540845,
+      "sample_share": 0.2025
+    },
+    {
+      "group": "2024/simple",
+      "population": 707,
+      "sample": 17,
+      "population_share": 0.04134261154318461,
+      "sample_share": 0.0425
+    }
+  ],
+  "sample_size": 400,
+  "unique_sample": 400,
+  "annotation_status": "pending independent human annotation",
+  "ai_metrics": null
+}
