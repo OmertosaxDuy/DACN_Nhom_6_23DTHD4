@@ -148,6 +148,11 @@ def render_pinned_ips():
 
     st.caption("Bỏ ghim sẽ đưa kết nối mới về Decoy. Các kết nối đang mở giữ tuyến hiện tại.")
     if st.button(f"Bỏ ghim {selected}", type="primary"):
+        # Recheck permission on fragment reruns before writing local routing state.
+        current_token = os.getenv("DACN_PIN_ADMIN_TOKEN")
+        if not current_token or not hmac.compare_digest(entered_token.encode(), current_token.encode()):
+            st.error("Phiên quản trị không còn hợp lệ.")
+            return
         try:
             reset_ip(selected)
         except (OSError, sqlite3.Error):
