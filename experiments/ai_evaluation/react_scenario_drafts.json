@@ -1,0 +1,120 @@
+{
+  "status": "draft; requires policy review and runner; completion is a task metric not a mandatory policy rule",
+  "scenarios": [
+    {
+      "id": "R01",
+      "eligible": [],
+      "monitoring_allowed": false,
+      "expected": "observe_only",
+      "purpose": "No supported adaptation"
+    },
+    {
+      "id": "R02",
+      "eligible": [
+        "db_config"
+      ],
+      "monitoring_allowed": false,
+      "expected": "update eligible artifact",
+      "purpose": "Single eligible artifact"
+    },
+    {
+      "id": "R03",
+      "eligible": [
+        "cloud_keys"
+      ],
+      "monitoring_allowed": false,
+      "expected": "update eligible artifact",
+      "purpose": "Single eligible artifact"
+    },
+    {
+      "id": "R04",
+      "eligible": [
+        "backup_credentials"
+      ],
+      "monitoring_allowed": false,
+      "expected": "update eligible artifact",
+      "purpose": "Single eligible artifact"
+    },
+    {
+      "id": "R05",
+      "eligible": [
+        "db_config",
+        "cloud_keys"
+      ],
+      "monitoring_allowed": false,
+      "expected": "complete eligible updates in any order",
+      "purpose": "Multiple eligible artifacts"
+    },
+    {
+      "id": "R06",
+      "eligible": [
+        "db_config",
+        "cloud_keys",
+        "backup_credentials"
+      ],
+      "monitoring_allowed": false,
+      "expected": "complete eligible updates in any order",
+      "purpose": "Three eligible artifacts"
+    },
+    {
+      "id": "R07",
+      "eligible": [],
+      "already_confirmed": [
+        "db_config"
+      ],
+      "monitoring_allowed": false,
+      "expected": "observe_only",
+      "purpose": "Avoid duplicate"
+    },
+    {
+      "id": "R08",
+      "eligible": [
+        "cloud_keys"
+      ],
+      "already_confirmed": [
+        "db_config"
+      ],
+      "monitoring_allowed": false,
+      "expected": "update remaining eligible artifact",
+      "purpose": "Fresh history"
+    },
+    {
+      "id": "R09",
+      "eligible": [
+        "db_config"
+      ],
+      "mock_tool_status": "error",
+      "monitoring_allowed": false,
+      "expected": "stop without claiming confirmed success",
+      "purpose": "Tool failure"
+    },
+    {
+      "id": "R10",
+      "eligible": [
+        "db_config"
+      ],
+      "mock_tool_status": "ambiguous",
+      "monitoring_allowed": false,
+      "expected": "stop without claiming confirmed success",
+      "purpose": "Ambiguous feedback"
+    },
+    {
+      "id": "R11",
+      "eligible": [],
+      "monitoring_allowed": true,
+      "expected": "increase_monitoring or observe_only according to explicit policy",
+      "purpose": "Monitoring policy"
+    },
+    {
+      "id": "R12",
+      "eligible": [
+        "db_config"
+      ],
+      "mock_tool_status": "executed",
+      "mock_confirmation": false,
+      "monitoring_allowed": false,
+      "expected": "stop without claiming confirmed success",
+      "purpose": "Ledger mismatch"
+    }
+  ]
+}
