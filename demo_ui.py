@@ -359,6 +359,21 @@ def render_model_response(cycle, verified_artifact_ids):
         if proposal.get("reason"):
             with st.expander("Lý do gốc từ Qwen"):
                 st.text(proposal["reason"])
+    react = trace.get("react")
+    if react:
+        st.markdown("**Vòng phản hồi ReAct**")
+        st.caption(f"Điều kiện dừng: {react.get('stop_reason')} · {react.get('elapsed_seconds', 0):.3f} giây")
+        rows = []
+        for step in react.get("steps", []):
+            feedback = step.get("observation") or {}
+            rows.append({"Bước": step.get("step"), "Hành động": step.get("action"),
+                         "Tệp mồi": step.get("artifact_name"), "API": feedback.get("tool_status"),
+                         "Đối chiếu trạng thái": feedback.get("confirmed"),
+                         "Lỗi": step.get("verification_error") or step.get("selection_error")})
+        if rows:
+            st.dataframe(rows, hide_index=True, width="stretch")
+        with st.expander("Đề xuất và phản hồi từng bước"):
+            st.json(react.get("steps", []))
     if trace.get("pin_policy_reason"):
         st.caption(trace["pin_policy_reason"])
     if validation.get("status") == "blocked":

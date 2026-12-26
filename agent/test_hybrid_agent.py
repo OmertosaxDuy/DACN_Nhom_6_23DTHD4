@@ -18,7 +18,8 @@ from agent.analysis_agent import AnalysisAgent
 from agent.decision_agent import DecisionAgent
 from agent.action_agent import ActionAgent
 from agent.artifact_content import render_artifact
-from agent.model_response import ACTION_ENDPOINTS, ARTIFACT_BEHAVIORS, choose_honeypot_response
+from agent.model_response import ACTION_ENDPOINTS, ARTIFACT_BEHAVIORS, choose_honeypot_response, choose_react_step
+from agent.react_agent import run_feedback_loop, history_matches
 from agent.routing_policy import decide_route
 from pathlib import Path
 from dotenv import dotenv_values
@@ -67,7 +68,12 @@ ENHANCED_DECOY_EVENTS = 20
 # IMPORTANT:
 # Keep this False while testing.
 # When False, the Agent only recommends actions and does not modify deception.
-EXECUTE_ACTIONS = True
+EXECUTE_ACTIONS = agent_setting("EXECUTE_ACTIONS", "true").lower() in {"1", "true"}
+REACT_ENABLED = agent_setting("DACN_REACT_ENABLED", "0") == "1"
+REACT_MAX_STEPS = int(agent_setting("DACN_REACT_MAX_STEPS", "3")) if REACT_ENABLED else 3
+REACT_BUDGET_SECONDS = float(agent_setting("DACN_REACT_BUDGET_SECONDS", "90")) if REACT_ENABLED else 90.0
+if REACT_ENABLED and (not 1 <= REACT_MAX_STEPS <= 4 or not 1 <= REACT_BUDGET_SECONDS <= 300):
+    raise ValueError("Invalid ReAct step or time budget")
 
 class EmptyActionParams(BaseModel):
     pass
@@ -1243,10 +1249,16 @@ def execute_decision(
 # One agent cycle
 # =========================
 
-def decide_model_response(src_ip, observation, analysis):
+def decide_model_response(src_ip, observation, analysis, *, react_feedback=None):
     session_id = observation["sessions"]["latest_root_session_id"]
     prepare_artifact_adaptation(observation, analysis, session_id, select_candidate=False)
     candidates = observation["artifact_adaptation_states"]
+    if react_feedback is not None:
+        # Strict fresh state; legacy helper may return a fallback on API failure.
+        history = read_react_history(session_id) if session_id else []
+        for name, state in candidates.items():
+            state["same_evidence_already_adapted"] = history_matches(history, name, state["fingerprint"])
+        observation["monitoring"] = read_react_monitoring(src_ip)
     eligible = {
         name: ARTIFACT_BEHAVIORS[name]
         for name, state in candidates.items()
@@ -1268,7 +1280,14 @@ def decide_model_response(src_ip, observation, analysis):
             for row in analysis["command_analysis"][-12:]
         ],
     }
-    trace = choose_honeypot_response(ollama_client, MODEL_NAME, context)
+    if react_feedback is not None:
+        context["tool_feedback"] = react_feedback
+        attempted = {row.get("artifact_name") for row in react_feedback}
+        eligible = {name: behavior for name, behavior in eligible.items() if name not in attempted}
+        context["eligible_artifacts"] = eligible
+        trace = choose_react_step(ollama_client, MODEL_NAME, context)
+    else:
+        trace = choose_honeypot_response(ollama_client, MODEL_NAME, context)
 
     proposal = trace["proposal"] or {}
     action = proposal.get("action", "observe_only")
@@ -1320,6 +1339,71 @@ def decide_model_response(src_ip, observation, analysis):
         decision.update(recommended_action="observe_only", action_params={}, reason=rejected)
     trace["validation"] = {"status": "blocked" if rejected else "accepted", "reason": rejected}
     return decision, trace
+
+
+def read_react_history(session_id):
+    data = api_get(f"/sessions/{session_id}/deception-history")
+    if not isinstance(data, dict) or data.get("session_id") != session_id:
+        raise ValueError("Unverified history session")
+    events = data.get("events")
+    if not isinstance(events, list) or not all(isinstance(row, dict) for row in events):
+        raise ValueError("Invalid history response")
+    return events
+
+
+def read_react_monitoring(src_ip):
+    state = api_get(f"/monitoring/{src_ip}")
+    if not isinstance(state, dict) or state.get("src_ip") != src_ip:
+        raise ValueError("Unverified monitoring state")
+    if state.get("level") not in {"normal", "enhanced"} or not isinstance(state.get("active"), bool):
+        raise ValueError("Invalid monitoring response")
+    return state
+
+
+def run_react_actions(actor, decision, model_trace, src_ip, session_id, observation, analysis,
+                      *, max_steps):
+    """Execute one validated action and confirm state before another proposal."""
+    def select(feedback):
+        return decide_model_response(src_ip, observation, analysis, react_feedback=feedback)
+
+    def apply(step):
+        valid, detail = validate_decision(step, observation)
+        if not valid:
+            return {"status": "blocked", "detail": detail}
+        action = step["recommended_action"]
+        if action == "update_artifact":
+            name = step["action_params"]["artifact_name"]
+            state = observation["artifact_adaptation_states"].get(name, {})
+            if not session_id or not state.get("has_suspicious_evidence"):
+                return {"status": "blocked", "detail": "Missing eligible session evidence"}
+            if history_matches(read_react_history(session_id), name, state["fingerprint"]):
+                return {"status": "already_applied", "artifact_name": name}
+            # Bind each write to its own prepared evidence, never model-provided content.
+            observation["adaptation_evidence_v2"] = state["adaptation_evidence_v2"]
+            observation["evidence_fingerprint"] = state["fingerprint"]
+            observation["adaptation_state"] = state
+        elif action == "increase_monitoring":
+            if read_react_monitoring(src_ip)["level"] != "normal":
+                return {"status": "blocked", "detail": "Monitoring no longer eligible"}
+            if not any(analysis["facts"].get(key) for key in (
+                    "bruteforce_detected", "successful_root_login", "nmap_http_probe_detected")):
+                return {"status": "blocked", "detail": "Missing monitoring evidence"}
+        return actor.act(decision=step, src_ip=src_ip, session_id=session_id, observation=observation)
+
+    def verify(step, result):
+        action = step["recommended_action"]
+        if action == "update_artifact":
+            name = step["action_params"]["artifact_name"]
+            fp = observation["artifact_adaptation_states"][name]["fingerprint"]
+            return history_matches(read_react_history(session_id), name, fp)
+        if action == "increase_monitoring":
+            state = read_react_monitoring(src_ip)
+            return state["active"] is True and state["level"] == "enhanced"
+        return False
+
+    return run_feedback_loop(decision, model_trace, select=select, apply=apply,
+                             verify=verify, max_steps=max_steps,
+                             budget_seconds=REACT_BUDGET_SECONDS)
 
 
 def execute_artifact_cycle(actor, decision, src_ip, session_id, observation, additional_artifacts):
@@ -1485,7 +1569,21 @@ def run_agent_cycle(
 
     # ===== COMMAND ANALYSIS DEBUG END =====
     
-    decision, model_trace = decide_model_response(src_ip, observation, analysis)
+    if REACT_ENABLED:
+        try:
+            decision, model_trace = decide_model_response(src_ip, observation, analysis, react_feedback=[])
+        except (requests.RequestException, ValueError, KeyError, TypeError) as error:
+            routing = decide_route(analysis["facts"])
+            decision = {"risk_level": routing.risk_level, "risk_score": routing.risk_score,
+                        "route": routing.route, "route_reason": routing.reason,
+                        "routing_risk_level": routing.risk_level, "behavior": "observed_activity",
+                        "evidence": ["Cowrie session telemetry"], "recommended_action": "observe_only",
+                        "action_params": {}, "reason": "ReAct state unavailable"}
+            model_trace = {"model": MODEL_NAME, "proposal": None, "selected_api": None,
+                           "selection_seconds": 0.0, "error": type(error).__name__,
+                           "validation": {"status": "blocked", "reason": "State unavailable"}}
+    else:
+        decision, model_trace = decide_model_response(src_ip, observation, analysis)
     proposal = model_trace["proposal"] or {}
     print(
         f"[MODEL RESPONSE] session={preferred_session_id or observation['sessions']['latest_root_session_id']} "
@@ -1697,7 +1795,12 @@ def run_agent_cycle(
            "[bold green]Action Execution[/bold green]"
         )
         try:
-            if (update_all_artifacts and latest_session_id
+            if REACT_ENABLED:
+                action_result = run_react_actions(actor, decision, model_trace, src_ip,
+                                                  latest_session_id, observation, analysis,
+                                                  max_steps=REACT_MAX_STEPS if update_all_artifacts else 1)
+                model_trace["react"] = action_result["react"]
+            elif (update_all_artifacts and latest_session_id
                     and decision["recommended_action"] == "update_artifact"):
                 action_result = execute_artifact_cycle(
                     actor, decision, src_ip, latest_session_id, observation,
