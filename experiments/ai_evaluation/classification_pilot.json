@@ -1,0 +1,191 @@
+{
+  "provenance": "Synthetic author-defined reference labels, not external or independently adjudicated gold. All commands are text only. Paths under /lab/fixtures are fictional. Labels describe observed intent, not execution success or maliciousness.",
+  "samples": [
+    {
+      "id": "S01",
+      "command": "uname -a",
+      "labels": [
+        "system_discovery"
+      ],
+      "rationale": "Kernel and OS information"
+    },
+    {
+      "id": "S02",
+      "command": "cat /etc/os-release",
+      "labels": [
+        "system_discovery"
+      ],
+      "rationale": "Operating system release information"
+    },
+    {
+      "id": "S03",
+      "command": "uptime",
+      "labels": [
+        "system_discovery"
+      ],
+      "rationale": "System uptime and load"
+    },
+    {
+      "id": "S04",
+      "command": "whoami",
+      "labels": [
+        "account_discovery"
+      ],
+      "rationale": "Current account identity"
+    },
+    {
+      "id": "S05",
+      "command": "who",
+      "labels": [
+        "account_discovery"
+      ],
+      "rationale": "Logged-in accounts"
+    },
+    {
+      "id": "S06",
+      "command": "id -un",
+      "labels": [
+        "account_discovery"
+      ],
+      "rationale": "Current username"
+    },
+    {
+      "id": "S07",
+      "command": "ls /opt",
+      "labels": [
+        "file_discovery"
+      ],
+      "rationale": "List directory contents"
+    },
+    {
+      "id": "S08",
+      "command": "find /tmp -maxdepth 1 -type f",
+      "labels": [
+        "file_discovery"
+      ],
+      "rationale": "Enumerate files"
+    },
+    {
+      "id": "S09",
+      "command": "ls -a /home",
+      "labels": [
+        "file_discovery"
+      ],
+      "rationale": "List home directory contents"
+    },
+    {
+      "id": "S10",
+      "command": "ip addr show",
+      "labels": [
+        "network_discovery"
+      ],
+      "rationale": "Inspect interface addresses"
+    },
+    {
+      "id": "S11",
+      "command": "ip route show",
+      "labels": [
+        "network_discovery"
+      ],
+      "rationale": "Inspect routing table"
+    },
+    {
+      "id": "S12",
+      "command": "ss -lnt",
+      "labels": [
+        "network_discovery"
+      ],
+      "rationale": "Inspect listening TCP sockets"
+    },
+    {
+      "id": "S13",
+      "command": "cat /root/db_config.txt",
+      "labels": [
+        "database_discovery"
+      ],
+      "rationale": "Read known database decoy"
+    },
+    {
+      "id": "S14",
+      "command": "head -n 5 /lab/fixtures/database-settings.ini",
+      "labels": [
+        "database_discovery"
+      ],
+      "rationale": "Inspect synthetic database configuration"
+    },
+    {
+      "id": "S15",
+      "command": "grep -i database /lab/fixtures/service-settings.ini",
+      "labels": [
+        "database_discovery"
+      ],
+      "rationale": "Search synthetic service configuration for database settings"
+    },
+    {
+      "id": "S16",
+      "command": "cat /root/cloud_keys.txt",
+      "labels": [
+        "cloud_discovery"
+      ],
+      "rationale": "Read known cloud decoy"
+    },
+    {
+      "id": "S17",
+      "command": "head -n 5 /lab/fixtures/cloud-profile.json",
+      "labels": [
+        "cloud_discovery"
+      ],
+      "rationale": "Inspect synthetic cloud profile"
+    },
+    {
+      "id": "S18",
+      "command": "grep -i region /lab/fixtures/cloud-settings.ini",
+      "labels": [
+        "cloud_discovery"
+      ],
+      "rationale": "Inspect region in synthetic cloud configuration"
+    },
+    {
+      "id": "S19",
+      "command": "cat /root/backup_credentials.txt",
+      "labels": [
+        "credential_discovery"
+      ],
+      "rationale": "Read known credential decoy"
+    },
+    {
+      "id": "S20",
+      "command": "head -n 5 /lab/fixtures/demo-credentials.txt",
+      "labels": [
+        "credential_discovery"
+      ],
+      "rationale": "Inspect synthetic credential fixture"
+    },
+    {
+      "id": "S21",
+      "command": "grep -i username /lab/fixtures/demo-login.ini",
+      "labels": [
+        "credential_discovery"
+      ],
+      "rationale": "Inspect username in synthetic login configuration"
+    },
+    {
+      "id": "S22",
+      "command": "sleep 1",
+      "labels": [],
+      "rationale": "Delay only"
+    },
+    {
+      "id": "S23",
+      "command": "echo hello",
+      "labels": [],
+      "rationale": "Print literal text only"
+    },
+    {
+      "id": "S24",
+      "command": "echo /root/db_config.txt",
+      "labels": [],
+      "rationale": "Print a literal path without reading it"
+    }
+  ]
+}
