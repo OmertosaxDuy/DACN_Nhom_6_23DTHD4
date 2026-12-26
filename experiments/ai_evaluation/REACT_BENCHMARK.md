@@ -8,3 +8,24 @@ From repo root:
     PYTHONPATH=. python experiments/ai_evaluation/react_benchmark.py --model qwen3:4b --repeats 3 --output /tmp/dacn-react-4b.jsonl
 
 Record Ollama model digests, hardware, code commit and other workloads. Run models sequentially under matching conditions; separate warmup if used. The 90 second loop budget is soft and excludes initial selection; output seconds include initial selection. Repeated trials are not independent scenarios. Do not infer classification accuracy or live honeypot effectiveness. No scores have been measured at authoring time.
+
+## Context ablation V2
+
+V1 remains the default and preserves the original empty observed_commands input.
+V2 adds synthetic read-only command observations consistent with the scenario's
+initial eligible artifacts and historical adaptations. These are generated from
+scenario inputs, not collected traffic or independent labels. No expected action
+or mock future result is sent to the model. Historical evidence remains visible
+after a confirmed adaptation; current eligibility is recomputed as before.
+No selector prompt, model options, tool adapter, scenario or scoring rule changed.
+This measures the effect of richer simulated input on the original development
+suite; it does not establish generalization or production performance.
+
+    PYTHONPATH=. python -m unittest discover -s experiments/ai_evaluation -p test_react_benchmark.py -v
+    PYTHONPATH=. python experiments/ai_evaluation/react_benchmark.py --model qwen3:1.7b --context-version v2 --repeats 3 --output /tmp/dacn-react-17b-v2.jsonl
+    PYTHONPATH=. python experiments/ai_evaluation/react_benchmark.py --model qwen3:4b --context-version v2 --repeats 3 --output /tmp/dacn-react-4b-v2.jsonl
+
+Keep V1 logs unchanged. Use fresh output filenames; compare completion, calls,
+premature stopping and failure activation separately. A tool failure scenario
+that never attempts the tool has not tested failure handling. The loop's
+fail-closed behavior is deterministic, not model reasoning after failure.
