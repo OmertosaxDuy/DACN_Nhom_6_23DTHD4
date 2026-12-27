@@ -16,6 +16,8 @@ Lê Duy · Lê Phi Hoàng · Phạm Nhật Huy | GVHD: ThS. Đinh Phương Nam
 | **🖼️ Minh chứng thực nghiệm** | Ảnh Dashboard, nhật ký SSH và các kịch bản B1–B10 | [Xem minh chứng](DEMO.md#bộ-ảnh-minh-chứng-demo-ssh-thật) |
 | **📋 Kiểm thử bổ sung Multi-IP** | Kết quả kiểm thử và ảnh minh chứng B11 | [Xem kết quả](experiments/MULTI_IP_EVIDENCE.md) |
 
+**Lưu ý phiên bản (27/12/2026):** Mã nguồn ReAct V3 đã hợp nhất và triển khai tại commit `c902bad`. Word, PowerPoint, video và các ảnh minh chứng cũ ở trên chưa được cập nhật đồng bộ với phiên bản mới.
+
 **Tài liệu kỹ thuật:** [Kiến trúc](ARCHITECTURE.md) · [Quy trình](WORKFLOW.md) · [Tool API](TOOL_API.md) · [Báo cáo thực nghiệm](experiments/EXPERIMENT_REPORT.md)
 
 ---
@@ -38,6 +40,8 @@ flowchart TD
     R --> V[Python Policy / Validator]
     V -->|Hành động hợp lệ| A
     V -->|Trạng thái ghim| G
+    A -->|Xác minh kết quả Tool API| F[ReAct feedback]
+    F -->|Bằng chứng và hành động còn hợp lệ| R
 ```
 
 Gateway chọn backend cho mỗi kết nối mới; không di chuyển phiên SSH đang mở. Với IP ngoài danh sách tin cậy, tuyến mặc định là Decoy nếu chưa ghim; lỗi đọc trạng thái ghim có thể dẫn tới Cowrie theo cơ chế fail-closed. Hai tuyến mồi dùng cùng image Cowrie nhưng cấu hình và log riêng. Cổng 2222 dành cho lab trực tiếp.
@@ -51,6 +55,10 @@ Gateway chọn backend cho mỗi kết nối mới; không di chuyển phiên SS
 - Tăng giám sát là thay đổi trạng thái chính sách, chưa chứng minh tăng tần suất log.
 - Fingerprint bằng chứng hỗ trợ tránh cập nhật lặp theo phiên và tệp. Tăng giám sát không phải điều kiện bắt buộc để cập nhật tệp.
 
+### Vòng phản hồi ReAct V3
+
+Agent quan sát telemetry, phân loại hành vi, xác định phạm vi hành động hợp lệ và yêu cầu Qwen chọn một hành động. Python kiểm tra đề xuất, thực thi qua Tool API, đọc lại trạng thái/lịch sử để xác nhận rồi đưa phản hồi vào lần chọn tiếp theo. Vòng lặp dừng khi không còn hành động hợp lệ, mô hình chọn quan sát, kết quả không xác nhận được, hoặc đạt giới hạn bước/thời gian. Không thực thi lệnh SSH quan sát được trên máy chủ. Mặc định ReAct tắt; cấu hình demo bật V3, tối đa 3 bước, ngân sách mềm 90 giây giữa các bước (không phải timeout cứng của mô hình).
+
 ## 3. Kết quả thực nghiệm
 
 | Nội dung | Kết quả và phạm vi |
@@ -59,11 +67,20 @@ Gateway chọn backend cho mỗi kết nối mới; không di chuyển phiên SS
 | Hybrid | 22/26 lệnh qua rule, 4/26 qua Qwen; không phải độ chính xác |
 | Static / Adaptive | 5 phiên mỗi nhóm; trung bình 2/3 lệnh, 0,756/1,022 giây; 0/5 và 5/5 lượt đọc manifest |
 | Multi-IP (25/12/2026) | Kali 192.168.255.130 và Windows 192.168.255.1; 4 phiên, 7/7 chu kỳ hoàn thành, 0,12–39,00 giây; điểm rủi ro đều 0 |
-| Dashboard | Hiển thị hai IP trong tối đa 100 chu kỳ lưu gần nhất; giữ giao diện demo cũ |
+| Hồi quy sau merge (27/12) | 65/65 unit test đã chọn, 0,264 giây; không phải độ chính xác AI |
+| ReAct V3 live (worktree) | 3/3 artifact cập nhật, lịch sử API và SHA-256 trước/sau xác nhận thay đổi vật lý |
+| Multi-IP ReAct V3 (27/12) | 2 IP, 10 session, 12 chu kỳ hoàn thành cùng PID; hai phiên đầu có cập nhật artifact xác nhận qua API |
+| Duy trì tiến trình | 05:55:28–07:13:31, 78 phút 03 giây, PID 674003, 0 restart, không thấy traceback/exception/error/timeout trong log đã lọc; tải tập trung đầu bài thử |
+| Smoke test trên main | Session c3442415f0c5, risk 100, 11,05 giây, 3 cập nhật có content_changed=true (event 251–253) |
+| Dashboard | Hai trang giám sát và điều phối IP trên cổng 8501; quan sát telemetry nhiều IP; quản trị ghim yêu cầu token |
 
 Static/Adaptive chỉ đánh giá máy khách mô phỏng, chưa tách được tác động của AI khỏi nội dung chỉ dẫn. Multi-IP xử lý tuần tự, chưa kiểm thử chịu tải hoặc thực thi thích ứng đồng thời.
 
 [Xem ảnh minh chứng Multi-IP (Terminal và Dashboard)](experiments/MULTI_IP_EVIDENCE.md) · [Báo cáo thực nghiệm chi tiết](experiments/EXPERIMENT_REPORT.md)
+
+### Đánh giá AI có kiểm soát (nhánh riêng)
+
+[Nhánh feature/ai-evaluation](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/tree/feature/ai-evaluation) giữ mã đánh giá, không nằm trong runtime main. ReAct V3 đạt 36/36 lượt trên bộ phát triển (12 kịch bản × 3), 36/36 lượt trên bộ challenge tổng hợp; đối chứng Rule-only đạt 12/12 trên challenge. Tool được mô phỏng; kết quả không chứng minh AI vượt Rule-only. Bộ phân loại pilot 24 lệnh tổng hợp do nhóm gán nhãn, thuộc phiên bản classifier trước tinh chỉnh cuối: exact match Rule/LLM/Hybrid lần lượt 41,67%/54,17%/62,50%; micro-F1 0,500/0,512/0,571. Chưa có tập nhãn độc lập đại diện thực tế.
 
 ## 4. Phiên bản và minh chứng
 
@@ -73,9 +90,10 @@ Static/Adaptive chỉ đánh giá máy khách mô phỏng, chưa tách được 
 | Static / Adaptive | [3ddd386](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/commit/3ddd3861400b61132b5de5ef9477a60e5aafdb76) |
 | Bàn giao SSH | [b974c7e](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/commit/b974c7e684f8f4ac6ecbe693eee894da78c76723) |
 | Multi-IP | [4c6edfb](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/commit/4c6edfbd17a8a72973a94720d905d6d7afb8132b) |
-| Dashboard | [dec2cc3](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/commit/dec2cc3e58313635428ea2b74af4e45c290183e3) |
+| ReAct V3 đã triển khai | [c902bad](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/commit/c902badd9bcc846fe2b6871c63bcc7c945c61d2f) · [PR #4](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/pull/4) |
+| Dashboard cũ | [dec2cc3](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/commit/dec2cc3e58313635428ea2b74af4e45c290183e3) |
 
-Nhánh mặc định `main` là bản xem tổng hợp; [commit bàn giao b974c7e](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/commit/b974c7e684f8f4ac6ecbe693eee894da78c76723) lưu bản trước nâng cấp. Lịch sử các nhánh phát triển được bảo toàn qua commit hợp nhất. Video demo cũ minh họa chức năng ở phiên bản tương ứng, không phải minh chứng hồi quy bản Multi-IP.
+Nhánh mặc định `main` chứa phiên bản ReAct đã hợp nhất; [commit bàn giao b974c7e](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/commit/b974c7e684f8f4ac6ecbe693eee894da78c76723) lưu bản trước nâng cấp. Lịch sử các nhánh phát triển được bảo toàn qua commit hợp nhất. Video demo cũ minh họa chức năng ở phiên bản tương ứng, không phải minh chứng hồi quy bản Multi-IP.
 
 ## 5. Xem mã nguồn và vận hành
 
@@ -85,11 +103,46 @@ Nhánh mặc định `main` là bản xem tổng hợp; [commit bàn giao b974c7
 | Agent | [agent/](agent/) |
 | Tool API | [tool_api/](tool_api/) |
 | Thu thập dữ liệu | [data_pipeline/](data_pipeline/) |
-| Dashboard | [demo_ui.py](demo_ui.py), [routing_demo_ui.py](routing_demo_ui.py) |
+| Dashboard | [dashboard_app.py](dashboard_app.py), [demo_ui.py](demo_ui.py), [routing_demo_ui.py](routing_demo_ui.py) |
 | Cấu hình | [.env.example](.env.example), [docker-compose.yml](docker-compose.yml) |
 | Dữ liệu đo | [static_vs_adaptive.csv](experiments/results/static_vs_adaptive.csv) |
 
-Môi trường demo VMware: Ubuntu 192.168.255.128, Kali 192.168.255.130, Windows/Ollama 192.168.255.1. Tool API chạy local cổng 8000, Dashboard cổng 8501 và trang điều phối cổng 8502 trong lab. Chế độ Multi-IP bật bằng `DACN_AGENT_MULTI_IP=1` trong cấu hình Agent; mặc định giữ chế độ một IP. Không đưa API key hoặc mật khẩu lab lên repository.
+Môi trường demo VMware: Ubuntu 192.168.255.128, Kali 192.168.255.130, Windows/Ollama 192.168.255.1. Tool API chạy local cổng 8000; Dashboard hợp nhất cổng 8501. Không đưa API key, token quản trị hoặc mật khẩu lab lên repository.
+
+### Chạy phiên bản đã triển khai trên môi trường lab hiện có
+
+Sao lưu `.env`, database và trạng thái runtime trước khi nâng cấp. Giữ nguyên Docker volumes; không chạy hai Agent ghi dữ liệu cùng lúc. Dùng môi trường Python của dự án và Tool API/Ollama đã cấu hình theo [WORKFLOW.md](WORKFLOW.md). Thiết lập các biến sau trong `.env` (không ghi đè các secret hiện có):
+
+```dotenv
+DACN_AGENT_MULTI_IP=1
+DACN_REACT_ENABLED=1
+DACN_REACT_PROMPT_VERSION=v3
+DACN_REACT_MAX_STEPS=3
+DACN_REACT_BUDGET_SECONDS=90
+EXECUTE_ACTIONS=true
+```
+
+Kiểm thử hồi quy offline:
+
+```bash
+PYTHONPATH=. python -m unittest agent.test_literal_analysis agent.test_campaign_performance agent.test_react_agent agent.test_react_prompt agent.test_model_response dashboard.test_dashboard -v
+```
+
+Nếu service đã được cài đặt, khởi động lại Agent sau khi cập nhật cấu hình:
+
+```bash
+sudo systemctl restart cyber-realtime-agent.service
+systemctl status cyber-realtime-agent.service --no-pager
+```
+
+Hoặc chạy trực tiếp `python -u -m agent.realtime_agent` khi service chính đã dừng. Để mở Dashboard, dùng terminal riêng và đặt token quản trị ngẫu nhiên cục bộ:
+
+```bash
+export DACN_PIN_ADMIN_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(24))')"
+python -m streamlit run dashboard_app.py --server.address 127.0.0.1 --server.port 8501
+```
+
+Truy cập `http://127.0.0.1:8501`, nhập Tool API key ở trang giám sát và token quản trị ở trang điều phối (xem token trong terminal riêng bằng `echo "$DACN_PIN_ADMIN_TOKEN"`; không chia sẻ). Token chỉ tồn tại trong môi trường terminal hiện tại. Chỉ thử nghiệm trên lab được phép. Hướng dẫn bổ sung: [ReAct V3](docs/REACT_V3_INTEGRATION.md), [Dashboard](docs/UNIFIED_DASHBOARD.md), [Literal analysis](docs/LITERAL_ANALYSIS_REFINEMENT.md).
 
 ## 6. Tài liệu chi tiết
 
@@ -104,4 +157,4 @@ Các tài liệu chi tiết được giữ lại để đối chiếu lịch s�
 
 ## 7. Giới hạn
 
-Chưa đánh giá độ chính xác bằng tập nhãn chuẩn, khả năng chịu tải, phân tích song song hoặc chống nhận diện Honeypot ở quy mô thực tế. SSH Host Key có thể khác nhau giữa backend; IP pinning và tệp mồi dùng chung có thể ảnh hưởng các phiên khác. Chưa kiểm thử hồi quy đầy đủ sau nâng cấp Multi-IP.
+Chưa đánh giá độ chính xác bằng tập nhãn chuẩn độc lập, khả năng chịu tải, phân tích song song hoặc chống nhận diện Honeypot ở quy mô thực tế. Bài thử 78 phút không phải tải liên tục, không chứng minh không rò rỉ bộ nhớ hay ổn định dài hạn. ReAct có ngân sách mềm, tệp mồi dùng chung, xác nhận lịch sử không chứng minh nội dung mới đã được đọc trong cùng phiên SSH. SSH Host Key có thể khác nhau giữa backend; IP pinning và tệp mồi dùng chung có thể ảnh hưởng các phiên khác. Đã chạy 65 unit test được chọn sau merge; chưa tái chạy đầy đủ B1–B10 trên phiên bản mới. Log thử nghiệm 78 phút và các lịch sử API mới được nhóm lưu cục bộ, chưa đính kèm repository.
