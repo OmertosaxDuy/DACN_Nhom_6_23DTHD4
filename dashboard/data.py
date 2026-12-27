@@ -47,6 +47,32 @@ def valid_ip(value):
     return str(ipaddress.ip_address(value.strip()))
 
 
+def observed_ip_rows(sessions):
+    """Group actual telemetry by validated source IP, most recent activity first."""
+    if not isinstance(sessions, list):
+        raise ValueError("Danh sách phiên API không hợp lệ")
+    groups = {}
+    for session in sessions:
+        if not isinstance(session, dict) or not isinstance(session.get("src_ip"), str):
+            continue
+        try:
+            ip = valid_ip(session["src_ip"])
+        except ValueError:
+            continue
+        if not session.get("session_id"):
+            continue
+        row = groups.setdefault(ip, {"src_ip": ip, "sessions": 0, "open_sessions": 0,
+                                    "latest_activity": "", "latest_start": ""})
+        row["sessions"] += 1
+        row["open_sessions"] += int(not session.get("end_time"))
+        start = str(session.get("start_time") or "")
+        activity = max(start, str(session.get("end_time") or ""))
+        row["latest_start"] = max(row["latest_start"], start)
+        row["latest_activity"] = max(row["latest_activity"], activity)
+    return sorted(groups.values(), key=lambda row: (row["latest_activity"], row["latest_start"],
+                                                    row["src_ip"]), reverse=True)
+
+
 def local_cycles(session_id=None, src_ip=None, limit=100):
     rows = []
     for name in ("cycles.jsonl.3", "cycles.jsonl.2", "cycles.jsonl.1", "cycles.jsonl"):

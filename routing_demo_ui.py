@@ -56,13 +56,26 @@ if not admin_token:
     st.error("Thiếu DACN_PIN_ADMIN_TOKEN. Hãy đặt mã quản trị khi khởi chạy.")
     st.stop()
 with st.container(key="mang_moi_admin_token"):
-    entered_token = st.text_input("Mã quản trị", type="password")
+    if "_routing_admin_token" not in st.session_state:
+        st.session_state["_routing_admin_token"] = st.session_state.get("dacn_session_admin_token", "")
+    def save_admin_token():
+        candidate = st.session_state["_routing_admin_token"]
+        if hmac.compare_digest(candidate.encode(), admin_token.encode()):
+            st.session_state["dacn_session_admin_token"] = candidate
+        else:
+            st.session_state.pop("dacn_session_admin_token", None)
+    entered_token = st.text_input("Mã quản trị", type="password", key="_routing_admin_token",
+                                  on_change=save_admin_token)
+    if st.button("Xóa mã quản trị khỏi phiên", key="forget_routing_token"):
+        st.session_state.pop("dacn_session_admin_token", None)
+        st.session_state.pop("_routing_admin_token", None)
+        st.rerun()
 if not hmac.compare_digest(entered_token.encode(), admin_token.encode()):
     if entered_token:
         st.error("Mã quản trị không đúng.")
     st.stop()
 
-auto_refresh = st.toggle("Tự cập nhật mỗi 5 giây", value=True)
+auto_refresh = st.toggle("Cập nhật dữ liệu tự động (5 giây)", value=True, help="Giữ nội dung cũ hiển thị trong khi phần dữ liệu được cập nhật.")
 
 
 def pin_time(timestamp):
@@ -148,6 +161,11 @@ def render_pinned_ips():
 
     st.caption("Bỏ ghim sẽ đưa kết nối mới về Decoy. Các kết nối đang mở giữ tuyến hiện tại.")
     if st.button(f"Bỏ ghim {selected}", type="primary"):
+        # Recheck permission on fragment reruns before writing local routing state.
+        current_token = os.getenv("DACN_PIN_ADMIN_TOKEN")
+        if not current_token or not hmac.compare_digest(entered_token.encode(), current_token.encode()):
+            st.error("Phiên quản trị không còn hợp lệ.")
+            return
         try:
             reset_ip(selected)
         except (OSError, sqlite3.Error):
