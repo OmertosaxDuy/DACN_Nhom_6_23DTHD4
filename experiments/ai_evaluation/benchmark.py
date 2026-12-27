@@ -10,7 +10,7 @@ from urllib.request import urlopen
 
 from metrics import load_gold, read_jsonl, LABELS
 from reproduce import BASE, REFS
-from agent.analysis_agent import AnalysisAgent
+from analysis_snapshot import AnalysisAgent
 from agent.campaign_performance import clear_analysis_cache
 
 
