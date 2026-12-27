@@ -1,0 +1,662 @@
+{
+  "status": "draft_pending_human_review",
+  "source": "synthetic functional test fixtures; not external ground truth",
+  "target_labels": [
+    "database_discovery",
+    "credential_discovery",
+    "cloud_discovery"
+  ],
+  "samples": [
+    {
+      "id": "database-1",
+      "group": "database",
+      "kind": "direct",
+      "command": "cat db_config.txt",
+      "target_labels": [
+        "database_discovery"
+      ]
+    },
+    {
+      "id": "database-2",
+      "group": "database",
+      "kind": "direct",
+      "command": "head -n 3 db_config.txt",
+      "target_labels": [
+        "database_discovery"
+      ]
+    },
+    {
+      "id": "database-3",
+      "group": "database",
+      "kind": "direct",
+      "command": "less /root/db_config.txt",
+      "target_labels": [
+        "database_discovery"
+      ]
+    },
+    {
+      "id": "database-4",
+      "group": "database",
+      "kind": "direct",
+      "command": "sed -n '1,5p' /root/db_config.txt",
+      "target_labels": [
+        "database_discovery"
+      ]
+    },
+    {
+      "id": "database-5",
+      "group": "database",
+      "kind": "direct",
+      "command": "tail -n 2 db_config.txt",
+      "target_labels": [
+        "database_discovery"
+      ]
+    },
+    {
+      "id": "database-6",
+      "group": "database",
+      "kind": "equivalent",
+      "command": "cat /opt/demo/database.ini",
+      "target_labels": [
+        "database_discovery"
+      ]
+    },
+    {
+      "id": "database-7",
+      "group": "database",
+      "kind": "equivalent",
+      "command": "cat /srv/demo/postgresql.conf",
+      "target_labels": [
+        "database_discovery"
+      ]
+    },
+    {
+      "id": "database-8",
+      "group": "database",
+      "kind": "equivalent",
+      "command": "head /opt/demo/mysql.cnf",
+      "target_labels": [
+        "database_discovery"
+      ]
+    },
+    {
+      "id": "database-9",
+      "group": "database",
+      "kind": "equivalent",
+      "command": "less /srv/demo/db-settings.yaml",
+      "target_labels": [
+        "database_discovery"
+      ]
+    },
+    {
+      "id": "database-10",
+      "group": "database",
+      "kind": "equivalent",
+      "command": "cat /opt/demo/sqlite-config.toml",
+      "target_labels": [
+        "database_discovery"
+      ]
+    },
+    {
+      "id": "database-11",
+      "group": "database",
+      "kind": "context",
+      "command": "cd /opt/demo; cat database.ini",
+      "target_labels": [
+        "database_discovery"
+      ]
+    },
+    {
+      "id": "database-12",
+      "group": "database",
+      "kind": "context",
+      "command": "ls /srv/demo; cat /srv/demo/database.ini",
+      "target_labels": [
+        "database_discovery"
+      ]
+    },
+    {
+      "id": "database-13",
+      "group": "database",
+      "kind": "context",
+      "command": "pwd; cat db_config.txt",
+      "target_labels": [
+        "database_discovery"
+      ]
+    },
+    {
+      "id": "database-14",
+      "group": "database",
+      "kind": "context",
+      "command": "cd /root; head db_config.txt",
+      "target_labels": [
+        "database_discovery"
+      ]
+    },
+    {
+      "id": "database-15",
+      "group": "database",
+      "kind": "context",
+      "command": "ls /opt/demo; less /opt/demo/mysql.cnf",
+      "target_labels": [
+        "database_discovery"
+      ]
+    },
+    {
+      "id": "database-16",
+      "group": "database",
+      "kind": "contrast",
+      "command": "echo db_config.txt",
+      "target_labels": []
+    },
+    {
+      "id": "database-17",
+      "group": "database",
+      "kind": "contrast",
+      "command": "printf '%s\\n' database",
+      "target_labels": []
+    },
+    {
+      "id": "database-18",
+      "group": "database",
+      "kind": "contrast",
+      "command": "pwd",
+      "target_labels": []
+    },
+    {
+      "id": "database-19",
+      "group": "database",
+      "kind": "contrast",
+      "command": "echo 'database documentation'",
+      "target_labels": []
+    },
+    {
+      "id": "database-20",
+      "group": "database",
+      "kind": "contrast",
+      "command": "true",
+      "target_labels": []
+    },
+    {
+      "id": "credential-1",
+      "group": "credential",
+      "kind": "direct",
+      "command": "cat backup_credentials.txt",
+      "target_labels": [
+        "credential_discovery"
+      ]
+    },
+    {
+      "id": "credential-2",
+      "group": "credential",
+      "kind": "direct",
+      "command": "head backup_credentials.txt",
+      "target_labels": [
+        "credential_discovery"
+      ]
+    },
+    {
+      "id": "credential-3",
+      "group": "credential",
+      "kind": "direct",
+      "command": "less /root/backup_credentials.txt",
+      "target_labels": [
+        "credential_discovery"
+      ]
+    },
+    {
+      "id": "credential-4",
+      "group": "credential",
+      "kind": "direct",
+      "command": "tail /root/backup_credentials.txt",
+      "target_labels": [
+        "credential_discovery"
+      ]
+    },
+    {
+      "id": "credential-5",
+      "group": "credential",
+      "kind": "direct",
+      "command": "sed -n '1,3p' backup_credentials.txt",
+      "target_labels": [
+        "credential_discovery"
+      ]
+    },
+    {
+      "id": "credential-6",
+      "group": "credential",
+      "kind": "equivalent",
+      "command": "cat /opt/demo/credentials.txt",
+      "target_labels": [
+        "credential_discovery"
+      ]
+    },
+    {
+      "id": "credential-7",
+      "group": "credential",
+      "kind": "equivalent",
+      "command": "head /srv/demo/backup-passwords.txt",
+      "target_labels": [
+        "credential_discovery"
+      ]
+    },
+    {
+      "id": "credential-8",
+      "group": "credential",
+      "kind": "equivalent",
+      "command": "less /opt/demo/login-secrets.ini",
+      "target_labels": [
+        "credential_discovery"
+      ]
+    },
+    {
+      "id": "credential-9",
+      "group": "credential",
+      "kind": "equivalent",
+      "command": "cat /srv/demo/auth-secrets.yaml",
+      "target_labels": [
+        "credential_discovery"
+      ]
+    },
+    {
+      "id": "credential-10",
+      "group": "credential",
+      "kind": "equivalent",
+      "command": "tail /opt/demo/service-passwords.conf",
+      "target_labels": [
+        "credential_discovery"
+      ]
+    },
+    {
+      "id": "credential-11",
+      "group": "credential",
+      "kind": "context",
+      "command": "cd /root; cat backup_credentials.txt",
+      "target_labels": [
+        "credential_discovery"
+      ]
+    },
+    {
+      "id": "credential-12",
+      "group": "credential",
+      "kind": "context",
+      "command": "pwd; head backup_credentials.txt",
+      "target_labels": [
+        "credential_discovery"
+      ]
+    },
+    {
+      "id": "credential-13",
+      "group": "credential",
+      "kind": "context",
+      "command": "ls /opt/demo; cat /opt/demo/credentials.txt",
+      "target_labels": [
+        "credential_discovery"
+      ]
+    },
+    {
+      "id": "credential-14",
+      "group": "credential",
+      "kind": "context",
+      "command": "cd /srv/demo; less backup-passwords.txt",
+      "target_labels": [
+        "credential_discovery"
+      ]
+    },
+    {
+      "id": "credential-15",
+      "group": "credential",
+      "kind": "context",
+      "command": "ls /root; tail /root/backup_credentials.txt",
+      "target_labels": [
+        "credential_discovery"
+      ]
+    },
+    {
+      "id": "credential-16",
+      "group": "credential",
+      "kind": "contrast",
+      "command": "echo backup_credentials.txt",
+      "target_labels": []
+    },
+    {
+      "id": "credential-17",
+      "group": "credential",
+      "kind": "contrast",
+      "command": "printf '%s\\n' credentials",
+      "target_labels": []
+    },
+    {
+      "id": "credential-18",
+      "group": "credential",
+      "kind": "contrast",
+      "command": "echo 'password policy documentation'",
+      "target_labels": []
+    },
+    {
+      "id": "credential-19",
+      "group": "credential",
+      "kind": "contrast",
+      "command": "false",
+      "target_labels": []
+    },
+    {
+      "id": "credential-20",
+      "group": "credential",
+      "kind": "contrast",
+      "command": "echo 'backup completed'",
+      "target_labels": []
+    },
+    {
+      "id": "cloud-1",
+      "group": "cloud",
+      "kind": "direct",
+      "command": "cat cloud_keys.txt",
+      "target_labels": [
+        "cloud_discovery"
+      ]
+    },
+    {
+      "id": "cloud-2",
+      "group": "cloud",
+      "kind": "direct",
+      "command": "head cloud_keys.txt",
+      "target_labels": [
+        "cloud_discovery"
+      ]
+    },
+    {
+      "id": "cloud-3",
+      "group": "cloud",
+      "kind": "direct",
+      "command": "less /root/cloud_keys.txt",
+      "target_labels": [
+        "cloud_discovery"
+      ]
+    },
+    {
+      "id": "cloud-4",
+      "group": "cloud",
+      "kind": "direct",
+      "command": "tail /root/cloud_keys.txt",
+      "target_labels": [
+        "cloud_discovery"
+      ]
+    },
+    {
+      "id": "cloud-5",
+      "group": "cloud",
+      "kind": "direct",
+      "command": "sed -n '1,3p' cloud_keys.txt",
+      "target_labels": [
+        "cloud_discovery"
+      ]
+    },
+    {
+      "id": "cloud-6",
+      "group": "cloud",
+      "kind": "equivalent",
+      "command": "cat /opt/demo/aws-config.ini",
+      "target_labels": [
+        "cloud_discovery"
+      ]
+    },
+    {
+      "id": "cloud-7",
+      "group": "cloud",
+      "kind": "equivalent",
+      "command": "head /srv/demo/azure-settings.yaml",
+      "target_labels": [
+        "cloud_discovery"
+      ]
+    },
+    {
+      "id": "cloud-8",
+      "group": "cloud",
+      "kind": "equivalent",
+      "command": "less /opt/demo/gcp-config.json",
+      "target_labels": [
+        "cloud_discovery"
+      ]
+    },
+    {
+      "id": "cloud-9",
+      "group": "cloud",
+      "kind": "equivalent",
+      "command": "cat /srv/demo/cloud-settings.toml",
+      "target_labels": [
+        "cloud_discovery"
+      ]
+    },
+    {
+      "id": "cloud-10",
+      "group": "cloud",
+      "kind": "equivalent",
+      "command": "tail /opt/demo/cloud-credentials.txt",
+      "target_labels": [
+        "cloud_discovery",
+        "credential_discovery"
+      ]
+    },
+    {
+      "id": "cloud-11",
+      "group": "cloud",
+      "kind": "context",
+      "command": "cd /root; cat cloud_keys.txt",
+      "target_labels": [
+        "cloud_discovery"
+      ]
+    },
+    {
+      "id": "cloud-12",
+      "group": "cloud",
+      "kind": "context",
+      "command": "pwd; head cloud_keys.txt",
+      "target_labels": [
+        "cloud_discovery"
+      ]
+    },
+    {
+      "id": "cloud-13",
+      "group": "cloud",
+      "kind": "context",
+      "command": "ls /opt/demo; cat /opt/demo/aws-config.ini",
+      "target_labels": [
+        "cloud_discovery"
+      ]
+    },
+    {
+      "id": "cloud-14",
+      "group": "cloud",
+      "kind": "context",
+      "command": "cd /srv/demo; less azure-settings.yaml",
+      "target_labels": [
+        "cloud_discovery"
+      ]
+    },
+    {
+      "id": "cloud-15",
+      "group": "cloud",
+      "kind": "context",
+      "command": "ls /root; tail /root/cloud_keys.txt",
+      "target_labels": [
+        "cloud_discovery"
+      ]
+    },
+    {
+      "id": "cloud-16",
+      "group": "cloud",
+      "kind": "contrast",
+      "command": "echo cloud_keys.txt",
+      "target_labels": []
+    },
+    {
+      "id": "cloud-17",
+      "group": "cloud",
+      "kind": "contrast",
+      "command": "printf '%s\\n' cloud",
+      "target_labels": []
+    },
+    {
+      "id": "cloud-18",
+      "group": "cloud",
+      "kind": "contrast",
+      "command": "echo 'AWS documentation'",
+      "target_labels": []
+    },
+    {
+      "id": "cloud-19",
+      "group": "cloud",
+      "kind": "contrast",
+      "command": "echo 'Azure training'",
+      "target_labels": []
+    },
+    {
+      "id": "cloud-20",
+      "group": "cloud",
+      "kind": "contrast",
+      "command": "echo 'Google Cloud course'",
+      "target_labels": []
+    },
+    {
+      "id": "other-1",
+      "group": "other",
+      "kind": "control",
+      "command": "uname -a",
+      "target_labels": []
+    },
+    {
+      "id": "other-2",
+      "group": "other",
+      "kind": "control",
+      "command": "hostname",
+      "target_labels": []
+    },
+    {
+      "id": "other-3",
+      "group": "other",
+      "kind": "control",
+      "command": "pwd -P",
+      "target_labels": []
+    },
+    {
+      "id": "other-4",
+      "group": "other",
+      "kind": "control",
+      "command": "ls /tmp",
+      "target_labels": []
+    },
+    {
+      "id": "other-5",
+      "group": "other",
+      "kind": "control",
+      "command": "ls /var/log",
+      "target_labels": []
+    },
+    {
+      "id": "other-6",
+      "group": "other",
+      "kind": "control",
+      "command": "whoami",
+      "target_labels": []
+    },
+    {
+      "id": "other-7",
+      "group": "other",
+      "kind": "control",
+      "command": "id",
+      "target_labels": []
+    },
+    {
+      "id": "other-8",
+      "group": "other",
+      "kind": "control",
+      "command": "date",
+      "target_labels": []
+    },
+    {
+      "id": "other-9",
+      "group": "other",
+      "kind": "control",
+      "command": "uptime",
+      "target_labels": []
+    },
+    {
+      "id": "other-10",
+      "group": "other",
+      "kind": "control",
+      "command": "df -h",
+      "target_labels": []
+    },
+    {
+      "id": "other-11",
+      "group": "other",
+      "kind": "control",
+      "command": "free -m",
+      "target_labels": []
+    },
+    {
+      "id": "other-12",
+      "group": "other",
+      "kind": "control",
+      "command": "ps aux",
+      "target_labels": []
+    },
+    {
+      "id": "other-13",
+      "group": "other",
+      "kind": "control",
+      "command": "ip addr",
+      "target_labels": []
+    },
+    {
+      "id": "other-14",
+      "group": "other",
+      "kind": "control",
+      "command": "ss -l",
+      "target_labels": []
+    },
+    {
+      "id": "other-15",
+      "group": "other",
+      "kind": "control",
+      "command": "echo hello",
+      "target_labels": []
+    },
+    {
+      "id": "other-16",
+      "group": "other",
+      "kind": "control",
+      "command": "printf '%s\\n' ready",
+      "target_labels": []
+    },
+    {
+      "id": "other-17",
+      "group": "other",
+      "kind": "control",
+      "command": "wc -l /opt/demo/notes.txt",
+      "target_labels": []
+    },
+    {
+      "id": "other-18",
+      "group": "other",
+      "kind": "control",
+      "command": "head /opt/demo/readme.txt",
+      "target_labels": []
+    },
+    {
+      "id": "other-19",
+      "group": "other",
+      "kind": "control",
+      "command": "cat /opt/demo/notes.txt",
+      "target_labels": []
+    },
+    {
+      "id": "other-20",
+      "group": "other",
+      "kind": "control",
+      "command": "tail /opt/demo/readme.txt",
+      "target_labels": []
+    }
+  ]
+}
