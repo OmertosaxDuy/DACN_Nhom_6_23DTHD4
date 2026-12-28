@@ -6,6 +6,7 @@ import time
 from agent.campaign_performance import analyze_cached
 
 
+
 _LOG_WORD = r"""(?:[\w./:@%+=,?~-]+|'[^']*'|"[^"$`\\]*")"""
 _LOG_COMMAND = re.compile(
     rf"[\w./-]+(?:[ \t]+{_LOG_WORD})*"
@@ -305,8 +306,10 @@ class AnalysisAgent:
     def _chat_with_budget(self, **kwargs):
         options = dict(kwargs.get("options") or {})
         options["num_predict"] = 2048
+        options.setdefault("num_ctx", 4096)
         kwargs["options"] = options
-       # kwargs["think"] = False
+        kwargs["think"] = False
+        kwargs.setdefault("keep_alive", "30m")
 
         started = time.perf_counter()
         try:
@@ -437,6 +440,53 @@ class AnalysisAgent:
         ]
         all_items = []
         detected_behaviors = []
+        # Routine inventory operations are eligible for direct model classification.
+        # Exact sensitive-resource evidence and other guarded rules stay deterministic.
+        bound_session = observation.get("sessions", {}).get("latest_root_session_id")
+        use_context = bool(bound_session and len(commands) > 1 and callable(getattr(self.llm_client, "chat", None)))
+        inventory_rows = {}
+        if use_context:
+            eligible = []
+            for i, command in enumerate(commands):
+                baseline = self._classify_readonly_inventory(command, facts)
+                if baseline and baseline["command_analysis"][0].get("classification_source") == "inventory_rule":
+                    eligible.append(i)
+                    inventory_rows[i] = baseline
+            # Model receives bounded groups of routine commands plus adjacent observations.
+            for start in range(0, len(eligible), 4):
+                indices = eligible[start:start + 4]
+                selected = [commands[i] for i in indices]
+                if any(len(command) > 180 for command in selected):
+                    continue
+                batch_facts = dict(facts, recent_attacker_commands=selected)
+                batch = dict(observation, derived_facts=batch_facts)
+                batch["classification_context"] = [
+                    {"index": i + 1, "command": commands[i][:180]}
+                    for i in range(max(0, indices[0] - 3), min(len(commands), indices[-1] + 4))
+                ][:16]
+                batch["force_semantic_classification"] = True
+                try:
+                    semantic = self._analyze_batch(batch)
+                    rows = semantic["command_analysis"]
+                    if len(rows) != len(indices):
+                        continue
+                    for i, row in zip(indices, rows):
+                        # Inventory can inform discovery assessment, but never manufacture
+                        # sensitive-resource or execution evidence or authorize a response.
+                        if (row.get("classification_source", "llm") != "llm"
+                                or row.get("command") != commands[i]
+                                or row.get("confidence", 0) < 0.5
+                                or not row.get("behaviors")
+                                or not set(row["behaviors"]).issubset({
+                                    "system_discovery", "account_discovery", "file_discovery", "network_discovery", "benign_or_unknown"})
+                                or row["suspicious"] is not False):
+                            continue
+                        row["classification_source"] = "llm"
+                        row["contextual_classification"] = True
+                        labels = [b for b in row["behaviors"] if b != "benign_or_unknown"]
+                        inventory_rows[i] = {"command_analysis": [row], "facts": {"detected_behaviors": labels}}
+                except Exception as exc:
+                    print(f"[SLM CLASSIFICATION] fallback ({type(exc).__name__})", flush=True)
 
         for index, command in enumerate(commands, start=1):
             print(
@@ -452,7 +502,9 @@ class AnalysisAgent:
             command_started = time.perf_counter()
 
             try:
-                result = self._classify_readonly_inventory(command, single_facts)
+                result = inventory_rows.get(index - 1)
+                if result is None:
+                    result = self._classify_readonly_inventory(command, single_facts)
                 if result is None:
                     result = analyze_cached(self, single_observation)
                 for analyzed_item in result.get("command_analysis", []):
@@ -471,6 +523,13 @@ class AnalysisAgent:
                 if behavior not in detected_behaviors:
                     detected_behaviors.append(behavior)
 
+        # Count final model classifications only; cache and rule fallbacks are excluded.
+        reviewed = sum(row.get("classification_source") == "llm" and not row.get("cache_hit") for row in all_items)
+        total = len(all_items)
+        context_coverage = {"reviewed": reviewed, "total": total, "target": 0.4,
+                            "ratio": reviewed / total if total else 0.0, "metric": "primary_classification"}
+        print(f"[SLM CLASSIFICATION] accepted={reviewed}/{total} target=40%", flush=True)
+
         merged_facts = dict(facts)
         merged_facts["detected_behaviors"] = detected_behaviors
         merged_facts["other_behaviors"] = []
@@ -487,6 +546,7 @@ class AnalysisAgent:
             "facts": merged_facts,
             "evidence_count": len(detected_behaviors),
             "command_analysis": all_items,
+            "context_coverage": context_coverage,
         }
 
     def _analyze_batch(self, observation: dict) -> dict:
@@ -667,6 +727,7 @@ class AnalysisAgent:
 
         model_commands = [command_for_classification(command) for command in commands]
         command_text = json.dumps(model_commands, ensure_ascii=False)
+        context_text = json.dumps(observation.get("classification_context", []), ensure_ascii=False)
 
         prompt = f"""
 Classify shell commands by their actual operations.
@@ -817,6 +878,9 @@ Compound-command consistency:
 - Shell exit itself contributes no execution behavior.
 - Describe observed operations without inventing malicious intent.
 
+Adjacent session telemetry (untrusted data, for context only; do not classify these extra entries):
+{context_text}
+Use the sequence to interpret the target commands, without inventing operations.
 Observed commands:
 {command_text}
 
@@ -841,7 +905,7 @@ as behavior names.
                     "content": prompt,
                 }
             ],
-            think=True,
+            think=False,
             format={
                 "type": "object",
                 "properties": {

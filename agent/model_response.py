@@ -205,11 +205,12 @@ def _ask(client, model, context, schema, *, artifact_review=False, single_step=F
                     "You may decline an update or choose observe_only for a specific evidence-based "
                     "reason; explain the reason for any omitted eligible file. "
                     "Write the reason in Vietnamese, based on observed evidence. Preserve all tool names, action values, artifact names and JSON field names exactly."
-                )),
+                )) + " Session context inferences are hypotheses, not verified evidence; never expand action eligibility from them.",
             },
             {"role": "user", "content": json.dumps(context, ensure_ascii=False, separators=(",", ":"))},
         ],
         think=False,
+        keep_alive="30m",
         format=response_format,
         options={"temperature": 0.0, "num_ctx": 4096, "num_predict": 300},
     )

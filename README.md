@@ -16,7 +16,7 @@ Lê Duy · Lê Phi Hoàng · Phạm Nhật Huy | GVHD: ThS. Đinh Phương Nam
 | **🖼️ Minh chứng thực nghiệm** | Ảnh Dashboard, nhật ký SSH và các kịch bản B1–B10 | [Xem minh chứng](DEMO.md#bộ-ảnh-minh-chứng-demo-ssh-thật) |
 | **📋 Kiểm thử bổ sung Multi-IP** | Kết quả kiểm thử và ảnh minh chứng B11 | [Xem kết quả](experiments/MULTI_IP_EVIDENCE.md) |
 
-**Lưu ý phiên bản (27/12/2026):** Mã nguồn ReAct V3 đã hợp nhất và triển khai tại commit `c902bad`. Word, PowerPoint, video và các ảnh minh chứng cũ ở trên chưa được cập nhật đồng bộ với phiên bản mới.
+**Lưu ý phiên bản (28/12/2026):** Bản Hybrid SLM mới ưu tiên phân loại trực tiếp bằng Qwen3:1.7b đối với nhóm lệnh kiểm kê thông thường đủ điều kiện. Phiên demo trên VMware ghi nhận 13/26 lệnh do SLM phân loại (50%), vượt mục tiêu 40%. Word, PowerPoint, video và minh chứng lịch sử chưa được cập nhật đồng bộ. Xem [PR #6](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/pull/6).
 
 **Tài liệu kỹ thuật:** [Kiến trúc](ARCHITECTURE.md) · [Quy trình](WORKFLOW.md) · [Tool API](TOOL_API.md) · [Báo cáo thực nghiệm](experiments/EXPERIMENT_REPORT.md)
 
@@ -48,7 +48,9 @@ Gateway chọn backend cho mỗi kết nối mới; không di chuyển phiên SS
 
 ## 2. Vai trò AI và kiểm soát
 
-- Python nhận diện hành vi theo quy tắc; Qwen hỗ trợ phân loại các lệnh chưa khớp và đề xuất phản ứng.
+- Hybrid classifier: Qwen3:1.7b trực tiếp phân loại nhóm lệnh kiểm kê thông thường đủ điều kiện theo các nhóm tối đa 4 lệnh, kèm cửa sổ lệnh liên quan trong cùng phiên; kết quả hợp lệ được sử dụng trong phân tích chính, không chỉ để chú thích.
+- Rule giữ các bằng chứng nhạy cảm xác định được, kiểm tra giới hạn nhãn/độ tin cậy và làm dự phòng khi SLM lỗi hoặc trả kết quả không hợp lệ. Không ép đủ tỷ lệ bằng sửa bộ đếm. Phân loại theo ngữ cảnh không dùng lại cache theo từng lệnh; các luồng phân loại cũ vẫn có cache.
+- Qwen chạy qua Ollama trên Windows, tắt Thinking và giữ model trong bộ nhớ 30 phút; yêu cầu phân tích ngữ cảnh 4096 token. Dashboard giữ bốn ô Rule, SLM, Cache, thời gian phân tích; tỷ lệ phân loại chính lưu trong telemetry.
 - Python tính điểm rủi ro theo heuristic, kiểm tra điều kiện ghim và kiểm soát đầu ra.
 - Tool API chỉ thực hiện hành động được phép; nội dung tệp mồi tạo từ template Python.
 - Ba hành động: `observe_only`, `increase_monitoring`, `update_artifact`.
@@ -64,7 +66,9 @@ Agent quan sát telemetry, phân loại hành vi, xác định phạm vi hành �
 | Nội dung | Kết quả và phạm vi |
 |---|---|
 | Demo chức năng B1–B10 | Minh chứng thuộc các phiên bản cũ; kiểm tra lại đầy đủ trên bản mới chưa hoàn thành |
-| Hybrid | 22/26 lệnh qua rule, 4/26 qua Qwen; không phải độ chính xác |
+| Hybrid lịch sử | 22/26 lệnh qua rule, 4/26 qua Qwen (phiên bản cũ) |
+| Hybrid trước cải tiến (28/12) | Dashboard: Rule 23, SLM 3, Cache 0 trên 26 lệnh; SLM 11,54%; phân tích 15,62 giây |
+| Hybrid sau cải tiến (28/12) | Dashboard: Rule 13, SLM 13, Cache 0 trên 26 lệnh; SLM 50%; phân tích 40,40 giây; risk 100, tuyến dự kiến Cowrie, 3 cập nhật tệp mồi báo đã thực thi (event 269–271) |
 | Static / Adaptive | 5 phiên mỗi nhóm; trung bình 2/3 lệnh, 0,756/1,022 giây; 0/5 và 5/5 lượt đọc manifest |
 | Multi-IP (25/12/2026) | Kali 192.168.255.130 và Windows 192.168.255.1; 4 phiên, 7/7 chu kỳ hoàn thành, 0,12–39,00 giây; điểm rủi ro đều 0 |
 | Hồi quy sau merge (27/12) | 65/65 unit test đã chọn, 0,264 giây; không phải độ chính xác AI |
@@ -73,6 +77,8 @@ Agent quan sát telemetry, phân loại hành vi, xác định phạm vi hành �
 | Duy trì tiến trình | 05:55:28–07:13:31, 78 phút 03 giây, PID 674003, 0 restart, không thấy traceback/exception/error/timeout trong log đã lọc; tải tập trung đầu bài thử |
 | Smoke test trên main | Session c3442415f0c5, risk 100, 11,05 giây, 3 cập nhật có content_changed=true (event 251–253) |
 | Dashboard | Hai trang giám sát và điều phối IP trên cổng 8501; quan sát telemetry nhiều IP; quản trị ghim yêu cầu token |
+
+Tỷ lệ SLM = số dòng phân loại cuối cùng từ SLM không qua cache / tổng số dòng phân loại. Tăng 38,46 điểm phần trăm giữa hai phiên Dashboard trên; mục tiêu ≥40% đạt trong phiên mới quan sát được, chưa chứng minh độ chính xác, khả năng hiểu toàn bộ ngữ cảnh hoặc tỷ lệ duy trì trên mọi phiên. Thời gian phân tích tăng 15,62 → 40,40 giây; đây là hai phép quan sát, không phải benchmark có kiểm soát. Tuyến dự kiến không tự chứng minh Gateway đã chuyển kết nối mới; trạng thái thực thi trên Dashboard không thay thế kiểm tra SHA-256 vật lý cho phiên mới. Ảnh và log ngày 28/12 do nhóm giữ cục bộ, chưa đính kèm repo.
 
 Static/Adaptive chỉ đánh giá máy khách mô phỏng, chưa tách được tác động của AI khỏi nội dung chỉ dẫn. Multi-IP xử lý tuần tự, chưa kiểm thử chịu tải hoặc thực thi thích ứng đồng thời.
 
@@ -91,9 +97,11 @@ Static/Adaptive chỉ đánh giá máy khách mô phỏng, chưa tách được 
 | Bàn giao SSH | [b974c7e](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/commit/b974c7e684f8f4ac6ecbe693eee894da78c76723) |
 | Multi-IP | [4c6edfb](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/commit/4c6edfbd17a8a72973a94720d905d6d7afb8132b) |
 | ReAct V3 đã triển khai | [c902bad](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/commit/c902badd9bcc846fe2b6871c63bcc7c945c61d2f) · [PR #4](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/pull/4) |
+| Hybrid SLM trực tiếp | [f085161](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/commit/f0851619d009e7c10338115af0c5258e834a916b) · [PR #6](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/pull/6) |
+| Dashboard gọn | [a2a7e8e](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/commit/a2a7e8e5a5da63b072d5a29ae1bb127bd3ba72c8) |
 | Dashboard cũ | [dec2cc3](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/commit/dec2cc3e58313635428ea2b74af4e45c290183e3) |
 
-Nhánh mặc định `main` chứa phiên bản ReAct đã hợp nhất; [commit bàn giao b974c7e](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/commit/b974c7e684f8f4ac6ecbe693eee894da78c76723) lưu bản trước nâng cấp. Lịch sử các nhánh phát triển được bảo toàn qua commit hợp nhất. Video demo cũ minh họa chức năng ở phiên bản tương ứng, không phải minh chứng hồi quy bản Multi-IP.
+Bản Hybrid hiện tại kế thừa phiên bản ReAct; lịch sử cập nhật được lưu tại PR #6; [commit bàn giao b974c7e](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/commit/b974c7e684f8f4ac6ecbe693eee894da78c76723) lưu bản trước nâng cấp. Lịch sử các nhánh phát triển được bảo toàn qua commit hợp nhất. Video demo cũ minh họa chức năng ở phiên bản tương ứng, không phải minh chứng hồi quy bản Multi-IP.
 
 ## 5. Xem mã nguồn và vận hành
 
@@ -107,13 +115,15 @@ Nhánh mặc định `main` chứa phiên bản ReAct đã hợp nhất; [commit
 | Cấu hình | [.env.example](.env.example), [docker-compose.yml](docker-compose.yml) |
 | Dữ liệu đo | [static_vs_adaptive.csv](experiments/results/static_vs_adaptive.csv) |
 
-Môi trường demo VMware: Ubuntu 192.168.255.128, Kali 192.168.255.130, Windows/Ollama 192.168.255.1. Tool API chạy local cổng 8000; Dashboard hợp nhất cổng 8501. Không đưa API key, token quản trị hoặc mật khẩu lab lên repository.
+Môi trường demo VMware: Ubuntu 192.168.255.128, Kali 192.168.255.130, Windows/Ollama 192.168.255.1. Tool API chạy local cổng 8000; Dashboard hợp nhất cổng 8501 mặc định; phiên demo 28/12 sử dụng 8502 trên loopback. Không đưa API key, token quản trị hoặc mật khẩu lab lên repository.
 
 ### Chạy phiên bản đã triển khai trên môi trường lab hiện có
 
 Sao lưu `.env`, database và trạng thái runtime trước khi nâng cấp. Giữ nguyên Docker volumes; không chạy hai Agent ghi dữ liệu cùng lúc. Dùng môi trường Python của dự án và Tool API/Ollama đã cấu hình theo [WORKFLOW.md](WORKFLOW.md). Thiết lập các biến sau trong `.env` (không ghi đè các secret hiện có):
 
 ```dotenv
+OLLAMA_HOST=http://192.168.255.1:11434
+OLLAMA_MODEL=qwen3:1.7b
 DACN_AGENT_MULTI_IP=1
 DACN_REACT_ENABLED=1
 DACN_REACT_PROMPT_VERSION=v3
@@ -125,7 +135,7 @@ EXECUTE_ACTIONS=true
 Kiểm thử hồi quy offline:
 
 ```bash
-PYTHONPATH=. python -m unittest agent.test_literal_analysis agent.test_campaign_performance agent.test_react_agent agent.test_react_prompt agent.test_model_response dashboard.test_dashboard -v
+PYTHONPATH=. python -m unittest agent.test_session_context agent.test_literal_analysis agent.test_campaign_performance agent.test_react_agent agent.test_react_prompt agent.test_model_response dashboard.test_dashboard -v
 ```
 
 Nếu service đã được cài đặt, khởi động lại Agent sau khi cập nhật cấu hình:
@@ -138,11 +148,19 @@ systemctl status cyber-realtime-agent.service --no-pager
 Hoặc chạy trực tiếp `python -u -m agent.realtime_agent` khi service chính đã dừng. Để mở Dashboard, dùng terminal riêng và đặt token quản trị ngẫu nhiên cục bộ:
 
 ```bash
-export DACN_PIN_ADMIN_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(24))')"
+source .venv-dashboard/bin/activate
+export DACN_PIN_ADMIN_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')"
 python -m streamlit run dashboard_app.py --server.address 127.0.0.1 --server.port 8501
 ```
 
 Truy cập `http://127.0.0.1:8501`, nhập Tool API key ở trang giám sát và token quản trị ở trang điều phối (xem token trong terminal riêng bằng `echo "$DACN_PIN_ADMIN_TOKEN"`; không chia sẻ). Token chỉ tồn tại trong môi trường terminal hiện tại. Chỉ thử nghiệm trên lab được phép. Hướng dẫn bổ sung: [ReAct V3](docs/REACT_V3_INTEGRATION.md), [Dashboard](docs/UNIFIED_DASHBOARD.md), [Literal analysis](docs/LITERAL_ANALYSIS_REFINEMENT.md).
+
+### Demo 2 phút
+
+- 0–20 giây: giới thiệu Gateway, các tuyến và Dashboard.
+- 20–40 giây: tạo phiên SSH được phép trong lab và kết thúc phiên.
+- 40–100 giây: theo dõi Agent phân tích, nguồn Rule/SLM, điểm rủi ro, đề xuất và bằng chứng thực thi.
+- 100–120 giây: trình bày kết quả thích ứng và giới hạn. Chuẩn bị kết quả phiên đã chạy trước; nếu phiên mới chưa hoàn thành, nói rõ đang trình bày minh chứng lưu trước, không giả lập kết quả trực tiếp.
 
 ## 6. Tài liệu chi tiết
 
@@ -157,4 +175,4 @@ Các tài liệu chi tiết được giữ lại để đối chiếu lịch s�
 
 ## 7. Giới hạn
 
-Chưa đánh giá độ chính xác bằng tập nhãn chuẩn độc lập, khả năng chịu tải, phân tích song song hoặc chống nhận diện Honeypot ở quy mô thực tế. Bài thử 78 phút không phải tải liên tục, không chứng minh không rò rỉ bộ nhớ hay ổn định dài hạn. ReAct có ngân sách mềm, tệp mồi dùng chung, xác nhận lịch sử không chứng minh nội dung mới đã được đọc trong cùng phiên SSH. SSH Host Key có thể khác nhau giữa backend; IP pinning và tệp mồi dùng chung có thể ảnh hưởng các phiên khác. Đã chạy 65 unit test được chọn sau merge; chưa tái chạy đầy đủ B1–B10 trên phiên bản mới. Log thử nghiệm 78 phút và các lịch sử API mới được nhóm lưu cục bộ, chưa đính kèm repository.
+Chưa đánh giá độ chính xác bằng tập nhãn chuẩn độc lập, khả năng chịu tải, phân tích song song hoặc chống nhận diện Honeypot ở quy mô thực tế. Bài thử 78 phút không phải tải liên tục, không chứng minh không rò rỉ bộ nhớ hay ổn định dài hạn. ReAct có ngân sách mềm, tệp mồi dùng chung, xác nhận lịch sử không chứng minh nội dung mới đã được đọc trong cùng phiên SSH. SSH Host Key có thể khác nhau giữa backend; IP pinning và tệp mồi dùng chung có thể ảnh hưởng các phiên khác. 65 unit test là kết quả của đợt merge 27/12, không phải bộ kiểm thử cuối của Hybrid 28/12. Chưa có kết quả kiểm thử hồi quy đầy đủ của bản Hybrid cuối hoặc B1–B10. Mục tiêu 40% đo tỷ lệ phân loại, không phải tỷ lệ quyền ra quyết định hay accuracy. Log thử nghiệm 78 phút và các lịch sử API mới được nhóm lưu cục bộ, chưa đính kèm repository.

@@ -822,6 +822,11 @@ def render_dashboard():
                         f'<div class="agent-command-reason">{reason}</div>',
                         unsafe_allow_html=True,
                     )
+                    inference = row.get("context_analysis")
+                    if isinstance(inference, dict):
+                        st.write("**SLM – Nhận định ngữ cảnh (giả thuyết)**")
+                        st.write(inference["intent"], "·", inference["reason"])
+                        st.caption(f"Lệnh liên quan: {inference['evidence_indices']} · Confidence: {inference['confidence']}")
                     if source == "cache":
                         st.caption(f"Tái sử dụng phân loại; nguồn gốc: {row.get('classification_source') or 'chưa rõ'}")
             st.caption("Lý do là giải thích của bộ phân loại; không phải bản ghi suy nghĩ nội bộ của model.")
