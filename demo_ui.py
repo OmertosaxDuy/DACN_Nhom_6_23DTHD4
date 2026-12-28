@@ -792,6 +792,13 @@ def render_dashboard():
             for col, title, key in zip(cols, ("Điều kiện nhận diện", "SLM", "Cache", "Phân tích (giây)"), ("rule", "llm", "cache", None)):
                 value = counts.get(key, 0) if key else cycle.get("analysis_seconds")
                 col.metric(title, f"{value:.2f}" if key is None and isinstance(value, (float, int)) else value if value is not None else "—")
+            coverage = cycle.get("context_coverage")
+            if isinstance(coverage, dict) and coverage.get("total", 0) > 0:
+                st.metric("SLM phân tích ngữ cảnh", f"{coverage['ratio']:.1%}",
+                          f"{coverage['reviewed']}/{coverage['total']} lệnh · mục tiêu ≥ 40%")
+                st.caption("Tỷ lệ lệnh có nhận định SLM hợp lệ liên kết với ít nhất một lệnh khác; không cộng lượt gọi hoặc cache phân loại thao tác.")
+            else:
+                st.caption("Chu kỳ chưa có số liệu phân tích ngữ cảnh SLM.")
             source_labels = {
                 "rule": "Điều kiện nhận diện",
                 "llm": "SLM",
@@ -822,6 +829,11 @@ def render_dashboard():
                         f'<div class="agent-command-reason">{reason}</div>',
                         unsafe_allow_html=True,
                     )
+                    inference = row.get("context_analysis")
+                    if isinstance(inference, dict):
+                        st.write("**SLM – Nhận định ngữ cảnh (giả thuyết)**")
+                        st.write(inference["intent"], "·", inference["reason"])
+                        st.caption(f"Lệnh liên quan: {inference['evidence_indices']} · Confidence: {inference['confidence']}")
                     if source == "cache":
                         st.caption(f"Tái sử dụng phân loại; nguồn gốc: {row.get('classification_source') or 'chưa rõ'}")
             st.caption("Lý do là giải thích của bộ phân loại; không phải bản ghi suy nghĩ nội bộ của model.")
