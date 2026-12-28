@@ -586,15 +586,15 @@ Các số liệu trên đo số lệnh và thời lượng phiên SSH. Tỷ lệ
 
 Phiên bản Hybrid SLM ngày 28/12/2026 (PR #6). Kết quả phiên demo do nhóm lưu cục bộ: 26 lệnh, Rule 13, SLM 13, Cache 0, thời gian phân tích 40,40 giây; điểm rủi ro 100, tuyến dự kiến Cowrie, Dashboard báo cập nhật ba tệp mồi đã thực thi (sự kiện 269–271). Tỷ lệ 50% là tỷ lệ tham gia phân loại, không phải độ chính xác.
 
-**Ảnh và log của phiên này chưa được đính kèm GitHub.** Không dùng ảnh phiên cũ thay cho minh chứng mới.
+**Bộ ảnh mới đã được nhóm thu thập cục bộ (14 ảnh); các ảnh nhị phân chưa được tải lên GitHub tại thời điểm cập nhật.** Xem [chỉ mục minh chứng Hybrid SLM 28/12](docs/evidence/hybrid-slm-20261228/README.md). Không dùng ảnh phiên cũ thay cho minh chứng mới.
 
 | ID | Minh chứng cần bổ sung | Trạng thái |
 | --- | --- | --- |
-| E01 | Dashboard Kết quả Agent: risk, tuyến dự kiến, ba tệp mồi, mã sự kiện, tín hiệu quyết định, bốn ô Rule/SLM/Cache/thời gian | Cần tải ảnh phiên 28/12 |
-| E02 | Danh sách lệnh và nguồn phân loại cùng session/cycle với E01 | Cần đối chiếu dữ liệu đã lưu |
-| E03 | Lịch sử Tool API xác nhận ba cập nhật và mã sự kiện cùng phiên | Cần đối chiếu dữ liệu đã lưu |
-| E04 | Gateway và trang điều phối: kết nối Decoy trước ghim, mốc ghim, kết nối SSH mới tới Cowrie, đối chiếu log backend | Cần minh chứng phiên bản hiện hành |
-| E05 | Nhật ký và SHA-256 trước/sau của ba tệp mồi trong một lượt kiểm thử được phép | Cần minh chứng phiên bản hiện hành |
+| E01 | Dashboard Kết quả Agent: risk, tuyến dự kiến, ba tệp mồi, mã sự kiện, tín hiệu quyết định, bốn ô Rule/SLM/Cache/thời gian | Đã thu thập ảnh, chờ tải lên |
+| E02 | Danh sách 26 lệnh và nguồn phân loại | Đã thu thập 9 ảnh; cần đối chiếu session/cycle với E01 |
+| E03 | Lịch sử Tool API báo ba cập nhật thành công (269–271) | Có trong ảnh E01; chờ tải lên |
+| E04 | Gateway và trang điều phối: Decoy, Normal, Cowrie, mốc ghim và log backend | Có ảnh lịch sử Gateway ba tuyến; còn thiếu mốc ghim và đối chiếu backend |
+| E05 | Nhật ký và kiểm chứng vật lý trước/sau của ba tệp mồi | Có 3 ảnh Deception timeline phiên ed60bf1e7353 (1 lệnh); chưa đối chiếu E01 hoặc kiểm tra SHA-256 độc lập |
 | E06 | Dashboard Multi-IP và log chu kỳ tương ứng trên bản hiện hành | Kiểm thử bổ sung, chưa xác nhận |
 | E07 | Video demo và ảnh B1–B10 trên bản hiện hành | Kiểm thử bổ sung, chưa xác nhận |
 
