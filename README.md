@@ -12,7 +12,7 @@ Lê Duy · Lê Phi Hoàng · Phạm Nhật Huy | GVHD: ThS. Đinh Phương Nam
 | :--- | :--- | :--- |
 | **📘 Báo cáo đồ án (Word, bản lịch sử)** | Chưa đồng bộ Hybrid 28/12 | [Xem file](./2380600334_L%C3%AA_Duy_Nh%C3%B3m_6.docx) · [Tải DOCX](https://raw.githubusercontent.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/main/2380600334_L%C3%AA_Duy_Nh%C3%B3m_6.docx) |
 | **📊 Slide thuyết trình (PowerPoint, bản lịch sử)** | Chưa đồng bộ Hybrid 28/12 | [Xem file](./Slide_DACN_Nhom6.pptx) · [Tải PPTX](https://raw.githubusercontent.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/main/Slide_DACN_Nhom6.pptx) |
-| **🖼️ Minh chứng phiên bản hiện hành** | Hybrid SLM 28/12; checklist ảnh và nhật ký cần bổ sung | [Xem minh chứng](DEMO.md#minh-chứng-phiên-bản-hiện-hành) |
+| **🖼️ Minh chứng phiên bản hiện hành** | Hybrid SLM 28/12; 20 ảnh Dashboard và Terminal theo 5 nhóm | [Xem bộ ảnh](docs/evidence/hybrid-slm-20261228/README.md) |
 | **📋 Kiểm thử Multi-IP (lịch sử 25/12)** | Kết quả kiểm thử và ảnh minh chứng B11 | [Xem kết quả](experiments/MULTI_IP_EVIDENCE.md) |
 
 **Lưu ý phiên bản (28/12/2026):** Bản Hybrid SLM mới ưu tiên phân loại trực tiếp bằng Qwen3:1.7b đối với nhóm lệnh kiểm kê thông thường đủ điều kiện. Phiên demo trên VMware ghi nhận 13/26 lệnh do SLM phân loại (50%), vượt mục tiêu 40%. Word, PowerPoint, video và minh chứng lịch sử chưa được cập nhật đồng bộ. Xem [PR #6](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/pull/6).
@@ -75,7 +75,7 @@ Agent quan sát telemetry, phân loại hành vi, xác định phạm vi hành �
 | Smoke test trên main | Session c3442415f0c5, risk 100, 11,05 giây, 3 cập nhật có content_changed=true (event 251–253) |
 | Dashboard | Hai trang giám sát và điều phối IP trên cổng 8501; quan sát telemetry nhiều IP; quản trị ghim yêu cầu token |
 
-Tỷ lệ SLM = số dòng phân loại cuối cùng từ SLM không qua cache / tổng số dòng phân loại. Mục tiêu ≥40% đạt trong phiên mới quan sát được, chưa chứng minh độ chính xác, khả năng hiểu toàn bộ ngữ cảnh hoặc tỷ lệ duy trì trên mọi phiên. Thời gian 40,40 giây là phép quan sát trên một phiên, không phải benchmark độ trễ có kiểm soát. Tuyến dự kiến không tự chứng minh Gateway đã chuyển kết nối mới; trạng thái thực thi trên Dashboard không thay thế kiểm tra SHA-256 vật lý cho phiên mới. Ảnh và log ngày 28/12 do nhóm giữ cục bộ, chưa đính kèm repo.
+Tỷ lệ SLM = số dòng phân loại cuối cùng từ SLM không qua cache / tổng số dòng phân loại. Mục tiêu ≥40% đạt trong phiên mới quan sát được, chưa chứng minh độ chính xác, khả năng hiểu toàn bộ ngữ cảnh hoặc tỷ lệ duy trì trên mọi phiên. Thời gian 40,40 giây là phép quan sát trên một phiên, không phải benchmark độ trễ có kiểm soát. Tuyến dự kiến không tự chứng minh Gateway đã chuyển kết nối mới; trạng thái thực thi trên Dashboard không thay thế kiểm tra SHA-256 vật lý cho phiên mới. [Bộ 20 ảnh minh chứng đã đính kèm repo](docs/evidence/hybrid-slm-20261228/README.md); log gốc chưa được đính kèm đầy đủ.
 
 Static/Adaptive chỉ đánh giá máy khách mô phỏng, chưa tách được tác động của AI khỏi nội dung chỉ dẫn. Multi-IP xử lý tuần tự, chưa kiểm thử chịu tải hoặc thực thi thích ứng đồng thời.
 
