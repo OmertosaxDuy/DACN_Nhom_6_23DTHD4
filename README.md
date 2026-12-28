@@ -170,6 +170,13 @@ Truy cập `http://127.0.0.1:8501`, nhập Tool API key ở trang giám sát và
 
 Các tài liệu chi tiết được giữ lại để đối chiếu lịch sử; một số mô tả prototype cũ chưa phản ánh đủ Gateway ba tuyến và xử lý phiên đang mở. Khi có khác biệt, dùng mã nguồn tại commit tương ứng và phạm vi thực nghiệm nêu trên.
 
+### Khảo sát nhận diện Honeypot và độ trễ SSH (lịch sử)
+
+- Khảo sát thăm dò 2 thành viên đã biết đề tài, 4 lượt đánh giá: ở cả Static và Adaptive, 1/2 xác nhận nhận ra Honeypot, 1/2 chưa chắc chắn, 0/2 xác nhận không nhận ra. Chưa chứng minh Adaptive giảm nhận diện bẫy.
+- Độ trễ trung vị trên Cowrie trực tiếp (5 mẫu/chỉ tiêu/chế độ): banner SSH 4,06 ms (Static) và 5,30 ms (Agent hoạt động); phản hồi lệnh 17,53 ms và 15,12 ms. Không qua Gateway; chưa đủ cơ sở quy chênh lệch cho Agent.
+
+[Xem số đo, phương pháp và giới hạn trong báo cáo thực nghiệm](experiments/EXPERIMENT_REPORT.md#phụ-lục-thực-nghiệm-lịch-sử-độ-trễ-ssh-và-khảo-sát-nhận-diện-honeypot). Hai đợt đánh giá ngày 10/12/2026 là minh chứng lịch sử, không phải hồi quy Hybrid SLM cuối.
+
 ## 7. Giới hạn
 
 Chưa đánh giá độ chính xác bằng tập nhãn chuẩn độc lập, khả năng chịu tải, phân tích song song hoặc chống nhận diện Honeypot ở quy mô thực tế. Bài thử 78 phút không phải tải liên tục, không chứng minh không rò rỉ bộ nhớ hay ổn định dài hạn. ReAct có ngân sách mềm, tệp mồi dùng chung, xác nhận lịch sử không chứng minh nội dung mới đã được đọc trong cùng phiên SSH. SSH Host Key có thể khác nhau giữa backend; IP pinning và tệp mồi dùng chung có thể ảnh hưởng các phiên khác. 65 unit test là kết quả của đợt merge 27/12, không phải bộ kiểm thử cuối của Hybrid 28/12. Chưa có kết quả kiểm thử hồi quy đầy đủ của bản Hybrid cuối hoặc B1–B10. Mục tiêu 40% đo tỷ lệ phân loại, không phải tỷ lệ quyền ra quyết định hay accuracy. Log thử nghiệm 78 phút và các lịch sử API mới được nhóm lưu cục bộ, chưa đính kèm repository.
