@@ -23,6 +23,8 @@ def summarize(result, src_ip, observation_seconds=None, analysis_seconds=None):
             "classification_source", "cache_hit")}
         if "reason_original" in item:
             row["reason_original"] = item["reason_original"]
+        if isinstance(item.get("context_analysis"), dict):
+            row["context_analysis"] = item["context_analysis"]
         source = row["classification_source"]
         bucket = ("cache" if row["cache_hit"] is True else
                   "rule" if source in {"literal_echo_rule", "known_decoy_read_rule",
@@ -41,6 +43,7 @@ def summarize(result, src_ip, observation_seconds=None, analysis_seconds=None):
         "observation_seconds": observation_seconds, "analysis_seconds": analysis_seconds,
         "model_response": result.get("model_response"),
         "commands": commands, "source_counts": counts,
+        "context_coverage": analysis.get("context_coverage"),
         "decision": {key: decision.get(key) for key in (
             "risk_level", "risk_score", "route", "behavior", "evidence",
             "recommended_action", "action_params", "reason")},
