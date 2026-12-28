@@ -39,6 +39,17 @@ class DashboardTests(unittest.TestCase):
         row = telemetry.summarize(result(), "192.168.255.130", 0.1, 2.5)
         self.assertEqual(row["source_counts"], dict(rule=1, llm=1, cache=1, unknown=1))
 
+    def test_relative_decoy_and_literal_write_sources_are_rules(self):
+        cycle = result()
+        cycle["analysis"]["command_analysis"] = [
+            {"classification_source": source}
+            for source in ("relative_decoy_name_rule", "literal_tmp_write_rule",
+                           "known_decoy_read_rule", "inventory_rule")
+        ]
+        row = telemetry.summarize(cycle, "192.168.255.130")
+        self.assertEqual(row["source_counts"], dict(rule=4, llm=0, cache=0, unknown=0))
+        self.assertTrue(all(x["display_source"] == "rule" for x in row["commands"]))
+
     def test_does_not_save_full_observation_or_artifact_contents(self):
         row = telemetry.summarize(result(), "192.168.255.130")
         self.assertNotIn("observation", row)
