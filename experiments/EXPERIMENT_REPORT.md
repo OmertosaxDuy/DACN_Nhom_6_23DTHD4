@@ -1,5 +1,7 @@
 # BÁO CÁO THỰC NGHIỆM STATIC VS ADAPTIVE CYBER DECEPTION
 
+> **Minh chứng lịch sử:** Các kết quả và ảnh bên dưới thuộc phiên bản thực nghiệm được ghi ngày/commit tương ứng, không phải phép kiểm thử hồi quy của Hybrid SLM ngày 28/12/2026. Xem [checklist minh chứng hiện hành](../DEMO.md#minh-chứng-phiên-bản-hiện-hành).
+
 ## Phạm vi phiên bản
 
 Phép đo Static/Adaptive dưới đây thuộc phiên bản thực nghiệm [3ddd386](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/commit/3ddd3861400b61132b5de5ef9477a60e5aafdb76). Warm-up hoàn tất trước năm phiên đo Adaptive. Những giới hạn về cập nhật sau phiên và backend mô tả bối cảnh phép đo cũ, không phải giới hạn tuyệt đối của phiên bản hiện hành: Agent mới có thể xử lý lệnh khi phiên còn mở và Gateway có ba tuyến.
