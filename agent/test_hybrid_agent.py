@@ -1283,6 +1283,12 @@ def decide_model_response(src_ip, observation, analysis, *, react_feedback=None)
             for row in analysis["command_analysis"][-12:]
         ],
     }
+    # Context hypotheses inform the model but do not expand validated eligibility.
+    context["session_context_inferences"] = [
+        {"index": index, "command": row["command"][:100], **row["context_analysis"]}
+        for index, row in enumerate(analysis["command_analysis"], 1)
+        if row.get("context_analysis")
+    ][-6:]
     if react_feedback is not None:
         context["tool_feedback"] = react_feedback
         attempted = {row.get("artifact_name") for row in react_feedback}
