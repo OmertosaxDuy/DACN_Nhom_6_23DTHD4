@@ -26,7 +26,8 @@ def summarize(result, src_ip, observation_seconds=None, analysis_seconds=None):
         source = row["classification_source"]
         bucket = ("cache" if row["cache_hit"] is True else
                   "rule" if source in {"literal_echo_rule", "known_decoy_read_rule",
-                                       "direct_download_rule", "direct_execution_rule"} else
+                                       "direct_download_rule", "direct_execution_rule",
+                                       "relative_decoy_name_rule", "literal_tmp_write_rule"} else
                   "llm" if source == "llm" else "unknown")
         if bucket == "unknown" and source == "inventory_rule":
             bucket = "rule"

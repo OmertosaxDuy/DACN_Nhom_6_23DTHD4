@@ -85,6 +85,29 @@ def decoy_reference(command):
     return None
 
 
+# Literal, single-file read attempts. Deliberately exclude shell expansions,
+# redirections, pipelines, arbitrary paths and mutating sed options.
+_LITERAL_READ = re.compile(
+    r"[ \t]*(?:"
+    r"(?:head|tail)(?:[ \t]+(?:-n[ \t]+[0-9]+|-[0-9]+))?"
+    r"|less|more|sed[ \t]+-n[ \t]+(?:'[0-9]+(?:,[0-9]+)?p'|\"[0-9]+(?:,[0-9]+)?p\")"
+    r")[ \t]+(?:--[ \t]+)?(?P<quote>['\"]?)"
+    r"(?P<path>[A-Za-z0-9_./-]+)(?P=quote)[ \t]*"
+)
+
+
+def literal_decoy_read(command):
+    match = _LITERAL_READ.fullmatch(command)
+    if not match:
+        return None
+    path = match.group("path")
+    relative = path[2:] if path.startswith("./") else path
+    behavior = KNOWN_DECOY_READS.get(path) or _RELATIVE_DECOYS.get(relative)
+    if behavior is None:
+        return None
+    return ("absolute" if path in KNOWN_DECOY_READS else "relative", behavior, path)
+
+
 GIT_REMOTE = re.compile(
     r"(?:(?:https?|ssh|git)://[A-Za-z0-9_.@:\[\]-]+/|"
     r"[A-Za-z0-9_.-]+@[A-Za-z0-9_.-]+:)[A-Za-z0-9_./~%+-]+",
@@ -315,31 +338,54 @@ class AnalysisAgent:
         if not isinstance(command, str) or "\n" in command or "\r" in command:
             return None
 
-        reference = decoy_reference(command)
+        reference = decoy_reference(command) or literal_decoy_read(command)
         if reference:
             kind, behavior, path = reference
             labels = [behavior] if behavior else []
             return {
                 "evidence": labels,
                 "facts": dict(facts, detected_behaviors=labels, other_behaviors=[],
-                              suspicious_command_count=int(kind == "relative"),
+                              suspicious_command_count=int(behavior is not None),
                               overall_confidence=0.0),
                 "evidence_count": len(labels),
                 "command_analysis": [{
                     "command": command, "behaviors": labels,
-                    "suspicious": kind == "relative",
+                    "suspicious": behavior is not None,
                     "confidence": 1.0 if behavior else 0.0,
                     "reason": (
                         f"Log ghi nhận yêu cầu đọc tên tệp mồi {path}; "
                         "chưa xác định thư mục hiện tại hoặc đọc thành công."
-                        if kind == "relative" else
+                        if behavior else
                         f"Đường dẫn {path} có dạng gần giống tên tệp mồi; "
                         "chưa đủ bằng chứng xác định tệp đích, không tự sửa đường dẫn."
                     ),
                     "classification_source": (
+                        "known_decoy_read_rule" if kind == "absolute" else
                         "relative_decoy_name_rule" if kind == "relative"
                         else "ambiguous_decoy_reference_rule"
                     ),
+                }],
+            }
+
+        # Explicit system utilities in audit-style interpreter invocations.
+        # Do not generalize to unknown scripts or infer their contents.
+        utility = re.fullmatch(
+            r"(?:(?:/bin/(?:sh|bash)|sh|bash)[ \t]+)?"
+            r"(?:/usr/bin/|/bin/)?lsb_release[ \t]+-(?:a|d|r|i|c)",
+            command.strip(" \t"),
+        )
+        if utility:
+            labels = ["system_discovery"]
+            return {
+                "evidence": labels,
+                "facts": dict(facts, detected_behaviors=labels, other_behaviors=[],
+                              suspicious_command_count=0, overall_confidence=0.0),
+                "evidence_count": 1,
+                "command_analysis": [{
+                    "command": command, "behaviors": labels,
+                    "suspicious": False, "confidence": 1.0,
+                    "reason": "Log ghi nhận yêu cầu truy vấn thông tin bản phân phối Linux.",
+                    "classification_source": "inventory_rule",
                 }],
             }
 
@@ -657,6 +703,24 @@ Rules:
   cat /root/db_config.txt => behaviors=["database_discovery"], suspicious=true
   echo /root/cloud_keys.txt => behaviors=[], suspicious=false
   rm /root/cloud_keys.txt => behaviors=["file_deletion"]
+- Recognize read attempts using cat, head, tail, less, more and read-only
+  sed print operations, not just cat. Distinguish the actual operand from
+  printed text, search patterns and output destinations.
+- For unconfigured resources, a clearly descriptive literal filename can
+  support a tentative resource discovery label when actually read.
+  Database configuration, authentication secrets and cloud configuration
+  are distinct resource categories. Never assert contents or read success.
+- An ordinary or ambiguous filename is insufficient for a sensitive
+  resource label. Do not classify directory listing alone as secret access.
+- Absolute executable paths may identify standard Linux utilities.
+  Interpret known utility operations and their arguments, including a
+  standard utility invoked through a shell interpreter.
+- lsb_release queries operating system information (system_discovery).
+  Recursive grep or egrep searches filesystem contents; use file_discovery
+  when the operation searches files, not system_discovery merely because
+  the executable is installed on the system.
+- Do not infer the purpose of an unknown script from its filename.
+  A script invocation alone establishes execution, not its internal actions.
 - Do not infer actual secret values or file contents from a filename.
 - Literal echo does not execute the printed text. If the entire input only
   prints text, use behaviors=[] and suspicious=false. If other operations
