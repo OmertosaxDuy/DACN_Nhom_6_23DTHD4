@@ -35,6 +35,7 @@ def analyze_cached(analyzer, observation):
     key = (str(session_id), analyzer.model, policy,
            id(analyzer.llm_client), commands[0],
            bool(getattr(analyzer, "session_context", False)),
+           bool(getattr(analyzer, "rag", False)),
            tuple(observation.get("_analysis_prior_commands", ())))
     with _LOCK:
         entry = _CACHE.get(key)
