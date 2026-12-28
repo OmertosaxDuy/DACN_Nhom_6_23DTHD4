@@ -586,16 +586,16 @@ Các số liệu trên đo số lệnh và thời lượng phiên SSH. Tỷ lệ
 
 Phiên bản Hybrid SLM ngày 28/12/2026 (PR #6). Kết quả phiên demo do nhóm lưu cục bộ: 26 lệnh, Rule 13, SLM 13, Cache 0, thời gian phân tích 40,40 giây; điểm rủi ro 100, tuyến dự kiến Cowrie, Dashboard báo cập nhật ba tệp mồi đã thực thi (sự kiện 269–271). Tỷ lệ 50% là tỷ lệ tham gia phân loại, không phải độ chính xác.
 
-**Bộ ảnh mới đã được nhóm thu thập cục bộ (14 ảnh); các ảnh nhị phân chưa được tải lên GitHub tại thời điểm cập nhật.** Xem [chỉ mục minh chứng Hybrid SLM 28/12](docs/evidence/hybrid-slm-20261228/README.md). Không dùng ảnh phiên cũ thay cho minh chứng mới.
+**Nhóm đã thu thập bộ 20 ảnh minh chứng.** Danh sách ảnh, phạm vi xác nhận và tình trạng đính kèm được ghi tại [chỉ mục minh chứng Hybrid SLM 28/12](docs/evidence/hybrid-slm-20261228/README.md). Không dùng ảnh phiên cũ thay cho minh chứng mới.
 
 | ID | Minh chứng cần bổ sung | Trạng thái |
 | --- | --- | --- |
-| E01 | Dashboard Kết quả Agent: risk, tuyến dự kiến, ba tệp mồi, mã sự kiện, tín hiệu quyết định, bốn ô Rule/SLM/Cache/thời gian | Đã thu thập ảnh, chờ tải lên |
+| E01 | Dashboard Kết quả Agent: risk, tuyến dự kiến, ba tệp mồi, mã sự kiện, tín hiệu quyết định, bốn ô Rule/SLM/Cache/thời gian | Đã thu thập; xem chỉ mục |
 | E02 | Danh sách 26 lệnh và nguồn phân loại | Đã thu thập 9 ảnh; cần đối chiếu session/cycle với E01 |
-| E03 | Lịch sử Tool API báo ba cập nhật thành công (269–271) | Có trong ảnh E01; chờ tải lên |
-| E04 | Gateway và trang điều phối: Decoy, Normal, Cowrie, mốc ghim và log backend | Có ảnh lịch sử Gateway ba tuyến; còn thiếu mốc ghim và đối chiếu backend |
-| E05 | Nhật ký và kiểm chứng vật lý trước/sau của ba tệp mồi | Có 3 ảnh Deception timeline phiên ed60bf1e7353 (1 lệnh); chưa đối chiếu E01 hoặc kiểm tra SHA-256 độc lập |
-| E06 | Dashboard Multi-IP và log chu kỳ tương ứng trên bản hiện hành | Kiểm thử bổ sung, chưa xác nhận |
+| E03 | Lịch sử Tool API báo ba cập nhật thành công (269–271) | Có trong ảnh E01; xem chỉ mục |
+| E04 | Gateway và trang điều phối: Decoy, Normal, Cowrie, mốc ghim và log backend | Đã thu thập lịch sử ba tuyến, ghim IP phiên bfd46af04936, kết nối và đăng nhập Cowrie phiên ed60bf1e7353 |
+| E05 | Nội dung trước/sau và trạng thái vật lý của ba tệp mồi | Có 3 ảnh Deception timeline phiên ed60bf1e7353 (1 lệnh); hash hiện tại và mtime khớp thời điểm API; thiếu hash trước cập nhật và đối chiếu với E01 |
+| E06 | Dashboard Multi-IP và log chu kỳ | Có ảnh tổng hợp 8 IP / 1.645 phiên telemetry / 3 IP có nhật ký phân tích gần đây; log hai IP thuộc 25/12 và 28/12, không chứng minh xử lý đồng thời hoặc hồi quy Multi-IP trên bản cuối |
 | E07 | Video demo và ảnh B1–B10 trên bản hiện hành | Kiểm thử bổ sung, chưa xác nhận |
 
 Ưu tiên khôi phục ảnh/log đã lưu cho E01–E03. Nếu cần lượt kiểm thử mới, ghi session ID, thời điểm, commit và số liệu thực tế của lượt đó; không yêu cầu tái tạo chính xác thời gian hay mã sự kiện 269–271. Không xóa log/database hoặc thay đổi runtime chỉ để chụp ảnh. Gateway áp dụng ghim cho kết nối mới, không chuyển phiên đang mở. Khi công bố ảnh, che token, API key và thông tin xác thực thật.
