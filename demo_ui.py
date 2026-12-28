@@ -564,6 +564,34 @@ def render_dashboard():
                f"Agent nền (local): {service_status('cyber-realtime-agent.service')} · "
                f"Gateway (local): {service_status('cyber-gateway.service')} · "
                f"Cập nhật: {datetime.now(timezone(timedelta(hours=7))).strftime('%H:%M:%S')}")
+    # TCP status is live across all connections; previous closed connection details
+    # are hidden in live mode, without altering Gateway's journal or pin store.
+    gateway_journal = recent_gateway_connections(include_closes=True)
+    sockets = gateway_open_sockets()
+    counts, live_ips, last_routes, pending_ips = gateway_route_cards(gateway_journal, sockets)
+    visible_gateway = gateway_journal
+    if live_mode:
+        cutoff = st.session_state["dacn_live_started_at"]
+        visible_gateway = [event for event in gateway_journal
+                           if (when := event_timestamp(event.get("timestamp"))) is not None
+                           and when >= cutoff]
+        _, _, last_routes, _ = gateway_route_cards(visible_gateway, None)
+
+    st.markdown("### Kết nối SSH qua Gateway · 2223")
+    st.caption("Trạng thái TCP hiện tại; độc lập với phạm vi phiên phân tích.")
+    cards = st.columns(3)
+    for column, route in zip(cards, counts):
+        with column:
+            count = counts[route] if sockets is not None else None
+            render_route_card(route, live_ips[route], last_routes.get(route), count)
+    for ip in sorted(pending_ips):
+        st.caption(f"{ip} · Có kết nối TCP tới Gateway đang chờ đối chiếu tuyến.")
+    with st.expander("Lịch sử Gateway · lượt theo dõi mới" if live_mode else "Lịch sử Gateway"):
+        if visible_gateway:
+            st.dataframe(connection_rows(visible_gateway, sockets)[:24], hide_index=True, width="stretch")
+        else:
+            st.caption("Chưa ghi nhận kết nối trong phạm vi đang xem.")
+
     st.markdown("### Nguồn quan sát Multi-IP · tích lũy")
     c1, c2, c3 = st.columns(3)
     c1.metric("IP có phiên đã ghi nhận", len(ip_rows))
@@ -574,7 +602,7 @@ def render_dashboard():
         st.caption("Số liệu Multi-IP ở trên là lịch sử tích lũy, không phải kết quả của lượt theo dõi mới.")
         if not scoped_rows:
             st.info("Đang chờ phiên SSH mới")
-            st.caption("Phiên cũ vẫn được lưu. Chọn Lịch sử phiên để xem lại.")
+            st.caption("Chờ telemetry mới từ Decoy/Cowrie. Phiên cũ vẫn được lưu trong Lịch sử phiên.")
             for column, label in zip(st.columns(4), ("Rule", "SLM", "Cache", "Risk Score")):
                 column.metric(label, "—")
             return
@@ -634,12 +662,7 @@ def render_dashboard():
                 (statistics.get("total_sessions", "—"), statistics.get("total_commands", "—"), statistics.get("failed_logins", "—"), len(sessions))):
             column.metric(label, value)
 
-    gateway_journal = recent_gateway_connections(include_closes=True)
-    sockets = gateway_open_sockets()
-    counts, live_ips, last_routes, pending_ips = gateway_route_cards(gateway_journal, sockets)
     pin_state = demo_pin_state(src_ip)
-
-    st.markdown("### Kết nối SSH qua Gateway · 2223")
     if pin_state is None:
         next_route = "Chưa đọc được trạng thái chuyển hướng"
     elif pin_state.get("pinned_at") is not None:
@@ -647,20 +670,6 @@ def render_dashboard():
     else:
         next_route = "Chưa bật chuyển hướng sang Cowrie"
     st.caption(f"IP đang điều tra · {src_ip} · {next_route}")
-
-    cards = st.columns(3)
-    for column, route in zip(cards, counts):
-        with column:
-            count = counts[route] if sockets is not None else None
-            render_route_card(route, live_ips[route], last_routes.get(route), count)
-    for ip in sorted(pending_ips):
-        st.caption(f"{ip} · Có kết nối TCP tới Gateway đang chờ đối chiếu tuyến.")
-
-    with st.expander("Lịch sử Gateway · tất cả lượt"):
-        if gateway_journal:
-            st.dataframe(connection_rows(gateway_journal, sockets)[:24], hide_index=True, width="stretch")
-        else:
-            st.caption("Chưa ghi nhận kết nối trong lịch sử Gateway.")
 
     st.markdown(f"### {'Theo dõi phiên mới' if live_mode else 'Lịch sử phiên'} · {src_ip}")
     all_sessions = sessions
