@@ -197,3 +197,50 @@ Trong 10 phiên kiểm thử với attacker simulator, nhóm Adaptive ghi nhận
 Kết quả cho thấy việc bổ sung mồi nhử có thể dẫn dắt attacker simulator khám phá thêm thông tin giả và tạo ra bằng chứng hành vi bổ sung.
 
 Tuy nhiên, cần các thực nghiệm đa dạng và kiểm soát chặt chẽ hơn trước khi kết luận về hiệu quả giữ chân attacker thực tế hoặc khả năng gia tăng IOC độc lập.
+
+## Phụ lục thực nghiệm lịch sử: độ trễ SSH và khảo sát nhận diện Honeypot
+
+Khôi phục số liệu từ [báo cáo gốc tại commit 6a367a6](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/blob/6a367a607cb7c7a174807f24f1d5c1f64b9d6202/experiments/EXPERIMENT_REPORT.md). Đây là hai đợt đánh giá ngày 10/12/2026, không phải kiểm thử hồi quy của Hybrid SLM 28/12. Không gộp với 10 phiên attacker simulator. 
+
+### Đo độ trễ SSH trực tiếp trên Cowrie
+
+Phép đo dùng `127.0.0.1:2222` trên VM Tester. Độ trễ banner tính từ lúc bắt đầu kết nối TCP đến khi nhận dòng định danh SSH. Độ trễ phản hồi lệnh tính từ lúc gửi `echo dacn-latency` trong shell SSH tương tác sau đăng nhập đến lần đọc nhận được byte đầu tiên của dòng kết quả. Mỗi chế độ dùng một lệnh khởi động để sẵn sàng phiên shell trước khi lấy mẫu. Các kết quả này mô tả SSH qua cổng trực tiếp của Cowrie.
+
+Lượt đo đối chứng bắt đầu lúc 10:17:19 ngày 10/12/2026 theo giờ Việt Nam. Trên cùng VM Tester, script đo nhóm Agent đang chạy trước, sau đó tạm dừng Realtime Agent để đo nhóm Static và bật lại Agent khi hoàn tất. Hai nhóm đều dùng cùng cổng Cowrie và mỗi nhóm có 5 mẫu hợp lệ cho từng chỉ số. Script ghi trạng thái Agent cuối lượt là `active`.
+
+| Lượt | Banner Static (ms) | Banner khi Agent chạy (ms) | Phản hồi lệnh Static (ms) | Phản hồi lệnh khi Agent chạy (ms) |
+|---|---:|---:|---:|---:|
+| 1 | 4,83 | 37,03 | 2.060,82 | 17,10 |
+| 2 | 3,40 | 5,74 | 18,11 | 15,12 |
+| 3 | 4,06 | 5,29 | 14,63 | 14,97 |
+| 4 | 5,23 | 4,35 | 17,40 | 15,87 |
+| 5 | 2,56 | 5,30 | 17,53 | 14,26 |
+| **Trung vị** | **4,06** | **5,30** | **17,53** | **15,12** |
+
+Trong lượt đo này, khi Agent chạy, trung vị banner cao hơn 1,24 ms và trung vị phản hồi lệnh thấp hơn 2,41 ms so với Static. Mẫu phản hồi Static 2.060,82 ms được giữ trong bảng và chưa xác định được nguyên nhân. Với năm mẫu mỗi nhóm và một thứ tự đo cố định, chưa thể quy chênh lệch cho Agent hoặc kết luận Agent cải thiện độ trễ.
+
+Lượt đo banner thăm dò trước đó có trung vị 7,07 ms khi Agent đang chạy. Bảng đối chứng trên chỉ dùng dữ liệu của lượt ngày 10/12 để hai nhóm cùng thuộc một đợt đo. Kết nối trực tiếp đến `2222` đi ngoài Gateway, nên số liệu đánh giá thời gian phản hồi Cowrie theo trạng thái Agent. Độ trễ quyết định hoặc áp dụng chuyển tuyến chưa được đo trong lượt này.
+
+### Khảo sát nhận diện Honeypot của người kiểm thử
+
+Ngày 10/12/2026, nhóm thu thập đánh giá tự báo cáo từ hai thành viên đã biết đề tài, mỗi người có kết quả cho cả Static và Adaptive. Người điều phối xác nhận đánh giá của từng thành viên áp dụng cho hai chế độ. Đây là đợt khảo sát riêng, ngoài 10 phiên attacker simulator và đợt đo độ trễ. Chưa có ID phiên Cowrie để đối chiếu độc lập bốn đánh giá này.
+
+| Thành viên | Static | Adaptive | Mức tự tin chung | Lý do tóm tắt |
+|---|---|---|---|---|
+| 1 | Chưa chắc (unknown) | Chưa chắc (unknown) | Chưa cung cấp | Nghi ngờ dữ liệu quan sát được là mồi nhử, nhưng cho rằng bằng chứng chưa đủ để xác định. |
+| 2 | Có (yes) | Có (yes) | 4/5 | Nhận thấy dấu hiệu dữ liệu giả lập và nhận định môi trường là Honeypot. |
+
+| Chỉ số khảo sát | Static | Adaptive |
+|---|---:|---:|
+| Tổng lượt có đánh giá | 2 | 2 |
+| Xác nhận nhận ra bẫy (yes) | 1 | 1 |
+| Xác nhận không nhận ra (no) | 0 | 0 |
+| Chưa chắc chắn (unknown) | 1 | 1 |
+| Tỷ lệ xác nhận nhận ra trên toàn bộ lượt khảo sát | 50% (1/2) | 50% (1/2) |
+| Tỷ lệ chưa chắc chắn | 50% (1/2) | 50% (1/2) |
+| Tỷ lệ nhận diện trên câu trả lời dứt khoát (yes hoặc no) | 100% (1/1) | 100% (1/1) |
+
+Tỷ lệ trên toàn bộ lượt khảo sát là số câu trả lời yes chia cho tổng số lượt có đánh giá. Tỷ lệ nhận diện trên câu trả lời dứt khoát loại unknown khỏi mẫu số. Vì vậy, kết quả 100% của mỗi chế độ chỉ dựa trên một câu trả lời dứt khoát. Unknown được giữ nguyên trong bảng và không tính thành no.
+
+Hai chế độ có cùng phân bố câu trả lời. Khảo sát chưa chứng minh Adaptive làm giảm tỷ lệ nhận diện bẫy. Hai thành viên đều biết đề tài, mức độ tương tác được mô tả trong phản hồi có khác biệt, và chưa có minh chứng độc lập về từng phiên hoặc xác nhận điều kiện làm mù trong mỗi lượt. Kết quả chỉ có giá trị thăm dò nội bộ, cần thêm người tham gia độc lập và quy trình đối chứng thống nhất để khái quát.
+
