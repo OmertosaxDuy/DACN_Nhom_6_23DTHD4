@@ -793,12 +793,12 @@ def render_dashboard():
                 value = counts.get(key, 0) if key else cycle.get("analysis_seconds")
                 col.metric(title, f"{value:.2f}" if key is None and isinstance(value, (float, int)) else value if value is not None else "—")
             coverage = cycle.get("context_coverage")
-            if isinstance(coverage, dict) and coverage.get("total", 0) > 0:
-                st.metric("SLM phân tích ngữ cảnh", f"{coverage['ratio']:.1%}",
+            if isinstance(coverage, dict) and coverage.get("metric") == "primary_classification" and coverage.get("total", 0) > 0:
+                st.metric("SLM trực tiếp phân loại", f"{coverage['ratio']:.1%}",
                           f"{coverage['reviewed']}/{coverage['total']} lệnh · mục tiêu ≥ 40%")
-                st.caption("Tỷ lệ lệnh có nhận định SLM hợp lệ liên kết với ít nhất một lệnh khác; không cộng lượt gọi hoặc cache phân loại thao tác.")
+                st.caption("Tỷ lệ phân loại cuối cùng lấy từ SLM; không tính Rule, cache hoặc kết quả model bị loại.")
             else:
-                st.caption("Chu kỳ chưa có số liệu phân tích ngữ cảnh SLM.")
+                st.caption("Chu kỳ cũ hoặc chưa có số liệu phân loại chính theo cơ chế mới.")
             source_labels = {
                 "rule": "Điều kiện nhận diện",
                 "llm": "SLM",
