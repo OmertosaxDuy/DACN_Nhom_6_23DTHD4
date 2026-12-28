@@ -4,6 +4,7 @@ import shlex
 import time
 
 from agent.campaign_performance import analyze_cached
+from agent.session_context import attach_session_context
 
 
 _LOG_WORD = r"""(?:[\w./:@%+=,?~-]+|'[^']*'|"[^"$`\\]*")"""
@@ -305,8 +306,10 @@ class AnalysisAgent:
     def _chat_with_budget(self, **kwargs):
         options = dict(kwargs.get("options") or {})
         options["num_predict"] = 2048
+        options.setdefault("num_ctx", 4096)
         kwargs["options"] = options
-       # kwargs["think"] = False
+        kwargs["think"] = False
+        kwargs.setdefault("keep_alive", "30m")
 
         started = time.perf_counter()
         try:
@@ -471,6 +474,12 @@ class AnalysisAgent:
                 if behavior not in detected_behaviors:
                     detected_behaviors.append(behavior)
 
+        # Only a bound session supplies cross-command context.
+        if observation.get("sessions", {}).get("latest_root_session_id"):
+            context_coverage = attach_session_context(self.llm_client, self.model, all_items)
+        else:
+            context_coverage = {"reviewed": 0, "total": len(all_items), "target": 0.4, "ratio": 0.0}
+
         merged_facts = dict(facts)
         merged_facts["detected_behaviors"] = detected_behaviors
         merged_facts["other_behaviors"] = []
@@ -487,6 +496,7 @@ class AnalysisAgent:
             "facts": merged_facts,
             "evidence_count": len(detected_behaviors),
             "command_analysis": all_items,
+            "context_coverage": context_coverage,
         }
 
     def _analyze_batch(self, observation: dict) -> dict:
@@ -841,7 +851,7 @@ as behavior names.
                     "content": prompt,
                 }
             ],
-            think=True,
+            think=False,
             format={
                 "type": "object",
                 "properties": {
