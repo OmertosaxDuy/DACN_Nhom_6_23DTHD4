@@ -190,7 +190,7 @@ with st.sidebar:
     st.button("Làm mới", width="stretch")
     st.divider()
     st.caption("NGUỒN PHÂN LOẠI")
-    st.markdown("**Điều kiện nhận diện** · Đối chiếu lệnh quan sát được\n\n**LLM** · Kết quả model\n\n**Cache** · Tái dùng phân loại đã có\n\n**Chưa rõ** · Thiếu metadata")
+    st.markdown("**Điều kiện nhận diện** · Đối chiếu lệnh quan sát được\n\n**SLM** · Kết quả mô hình Qwen3:1.7b\n\n**Cache** · Tái dùng phân loại đã có\n\n**Chưa rõ** · Thiếu metadata")
     st.divider()
     st.caption("Thời gian hiển thị: Việt Nam · UTC+7")
 
@@ -789,12 +789,12 @@ def render_dashboard():
             render_decision_summary(cycle, verified_artifact_ids)
             counts = cycle.get("source_counts", {})
             cols = st.columns(4)
-            for col, title, key in zip(cols, ("Điều kiện nhận diện", "LLM", "Cache", "Phân tích (giây)"), ("rule", "llm", "cache", None)):
+            for col, title, key in zip(cols, ("Điều kiện nhận diện", "SLM", "Cache", "Phân tích (giây)"), ("rule", "llm", "cache", None)):
                 value = counts.get(key, 0) if key else cycle.get("analysis_seconds")
                 col.metric(title, f"{value:.2f}" if key is None and isinstance(value, (float, int)) else value if value is not None else "—")
             source_labels = {
                 "rule": "Điều kiện nhận diện",
-                "llm": "LLM",
+                "llm": "SLM",
                 "cache": "Cache",
                 "unknown": "Chưa rõ",
             }
