@@ -367,6 +367,28 @@ class AnalysisAgent:
                 }],
             }
 
+        # Explicit system utilities in audit-style interpreter invocations.
+        # Do not generalize to unknown scripts or infer their contents.
+        utility = re.fullmatch(
+            r"(?:(?:/bin/(?:sh|bash)|sh|bash)[ \t]+)?"
+            r"(?:/usr/bin/|/bin/)?lsb_release[ \t]+-(?:a|d|r|i|c)",
+            command.strip(" \t"),
+        )
+        if utility:
+            labels = ["system_discovery"]
+            return {
+                "evidence": labels,
+                "facts": dict(facts, detected_behaviors=labels, other_behaviors=[],
+                              suspicious_command_count=0, overall_confidence=0.0),
+                "evidence_count": 1,
+                "command_analysis": [{
+                    "command": command, "behaviors": labels,
+                    "suspicious": False, "confidence": 1.0,
+                    "reason": "Log ghi nhận yêu cầu truy vấn thông tin bản phân phối Linux.",
+                    "classification_source": "inventory_rule",
+                }],
+            }
+
         rules = (
             (r"(?:id|whoami|w|last(?:[ \t]+-n[ \t]+[0-9]+)?|cat[ \t]+(?:--[ \t]+)?/etc/passwd)",
              "account_discovery", "kiểm tra tài khoản hoặc phiên đăng nhập"),
@@ -690,6 +712,15 @@ Rules:
   are distinct resource categories. Never assert contents or read success.
 - An ordinary or ambiguous filename is insufficient for a sensitive
   resource label. Do not classify directory listing alone as secret access.
+- Absolute executable paths may identify standard Linux utilities.
+  Interpret known utility operations and their arguments, including a
+  standard utility invoked through a shell interpreter.
+- lsb_release queries operating system information (system_discovery).
+  Recursive grep or egrep searches filesystem contents; use file_discovery
+  when the operation searches files, not system_discovery merely because
+  the executable is installed on the system.
+- Do not infer the purpose of an unknown script from its filename.
+  A script invocation alone establishes execution, not its internal actions.
 - Do not infer actual secret values or file contents from a filename.
 - Literal echo does not execute the printed text. If the entire input only
   prints text, use behaviors=[] and suspicious=false. If other operations
