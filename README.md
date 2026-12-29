@@ -10,11 +10,10 @@ Lê Duy · Lê Phi Hoàng · Phạm Nhật Huy | GVHD: ThS. Đinh Phương Nam
 
 | Tài liệu | Nội dung | Truy cập |
 | :--- | :--- | :--- |
-| **📘 Báo cáo đồ án (Word)** | Kiến trúc, phương pháp, triển khai và thực nghiệm | [Xem file](./2380600334_L%C3%AA_Duy_Nh%C3%B3m_6.docx) · [Tải DOCX](https://raw.githubusercontent.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/main/2380600334_L%C3%AA_Duy_Nh%C3%B3m_6.docx) |
-| **📊 Slide thuyết trình (PowerPoint)** | Tổng quan hệ thống, kết quả và slide dự phòng phản biện | [Xem file](./Slide_DACN_Nhom6.pptx) · [Tải PPTX](https://raw.githubusercontent.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/main/Slide_DACN_Nhom6.pptx) |
-| **▶️ Video demo** | Minh họa hoạt động của hệ thống | [Xem trên YouTube](https://youtu.be/zk3xCTRDRx8) |
-| **🖼️ Minh chứng thực nghiệm** | Ảnh Dashboard, nhật ký SSH và các kịch bản B1–B10 | [Xem minh chứng](DEMO.md#bộ-ảnh-minh-chứng-demo-ssh-thật) |
-| **📋 Kiểm thử bổ sung Multi-IP** | Kết quả kiểm thử và ảnh minh chứng B11 | [Xem kết quả](experiments/MULTI_IP_EVIDENCE.md) |
+| **📘 Báo cáo đồ án (Word, bản lịch sử)** | Chưa đồng bộ Hybrid 28/12 | [Xem file](./2380600334_L%C3%AA_Duy_Nh%C3%B3m_6.docx) · [Tải DOCX](https://raw.githubusercontent.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/main/2380600334_L%C3%AA_Duy_Nh%C3%B3m_6.docx) |
+| **📊 Slide thuyết trình (PowerPoint, bản lịch sử)** | Chưa đồng bộ Hybrid 28/12 | [Xem file](./Slide_DACN_Nhom6.pptx) · [Tải PPTX](https://raw.githubusercontent.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/main/Slide_DACN_Nhom6.pptx) |
+| **🖼️ Minh chứng phiên bản hiện hành** | Hybrid SLM 28/12; 20 ảnh Dashboard và Terminal theo 5 nhóm | [Xem bộ ảnh](docs/evidence/hybrid-slm-20261228/README.md) |
+| **📋 Kiểm thử Multi-IP (lịch sử 25/12)** | Kết quả kiểm thử và ảnh minh chứng B11 | [Xem kết quả](experiments/MULTI_IP_EVIDENCE.md) |
 
 **Lưu ý phiên bản (28/12/2026):** Bản Hybrid SLM mới ưu tiên phân loại trực tiếp bằng Qwen3:1.7b đối với nhóm lệnh kiểm kê thông thường đủ điều kiện. Phiên demo trên VMware ghi nhận 13/26 lệnh do SLM phân loại (50%), vượt mục tiêu 40%. Word, PowerPoint, video và minh chứng lịch sử chưa được cập nhật đồng bộ. Xem [PR #6](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/pull/6).
 
@@ -66,9 +65,7 @@ Agent quan sát telemetry, phân loại hành vi, xác định phạm vi hành �
 | Nội dung | Kết quả và phạm vi |
 |---|---|
 | Demo chức năng B1–B10 | Minh chứng thuộc các phiên bản cũ; kiểm tra lại đầy đủ trên bản mới chưa hoàn thành |
-| Hybrid lịch sử | 22/26 lệnh qua rule, 4/26 qua Qwen (phiên bản cũ) |
-| Hybrid trước cải tiến (28/12) | Dashboard: Rule 23, SLM 3, Cache 0 trên 26 lệnh; SLM 11,54%; phân tích 15,62 giây |
-| Hybrid sau cải tiến (28/12) | Dashboard: Rule 13, SLM 13, Cache 0 trên 26 lệnh; SLM 50%; phân tích 40,40 giây; risk 100, tuyến dự kiến Cowrie, 3 cập nhật tệp mồi báo đã thực thi (event 269–271) |
+| Hybrid SLM hiện hành (28/12) | Dashboard: Rule 13, SLM 13, Cache 0 trên 26 lệnh; SLM 50%; phân tích 40,40 giây; risk 100, tuyến dự kiến Cowrie, 3 cập nhật tệp mồi báo đã thực thi (event 269–271) |
 | Static / Adaptive | 5 phiên mỗi nhóm; trung bình 2/3 lệnh, 0,756/1,022 giây; 0/5 và 5/5 lượt đọc manifest |
 | Multi-IP (25/12/2026) | Kali 192.168.255.130 và Windows 192.168.255.1; 4 phiên, 7/7 chu kỳ hoàn thành, 0,12–39,00 giây; điểm rủi ro đều 0 |
 | Hồi quy sau merge (27/12) | 65/65 unit test đã chọn, 0,264 giây; không phải độ chính xác AI |
@@ -78,13 +75,13 @@ Agent quan sát telemetry, phân loại hành vi, xác định phạm vi hành �
 | Smoke test trên main | Session c3442415f0c5, risk 100, 11,05 giây, 3 cập nhật có content_changed=true (event 251–253) |
 | Dashboard | Hai trang giám sát và điều phối IP trên cổng 8501; quan sát telemetry nhiều IP; quản trị ghim yêu cầu token |
 
-Tỷ lệ SLM = số dòng phân loại cuối cùng từ SLM không qua cache / tổng số dòng phân loại. Tăng 38,46 điểm phần trăm giữa hai phiên Dashboard trên; mục tiêu ≥40% đạt trong phiên mới quan sát được, chưa chứng minh độ chính xác, khả năng hiểu toàn bộ ngữ cảnh hoặc tỷ lệ duy trì trên mọi phiên. Thời gian phân tích tăng 15,62 → 40,40 giây; đây là hai phép quan sát, không phải benchmark có kiểm soát. Tuyến dự kiến không tự chứng minh Gateway đã chuyển kết nối mới; trạng thái thực thi trên Dashboard không thay thế kiểm tra SHA-256 vật lý cho phiên mới. Ảnh và log ngày 28/12 do nhóm giữ cục bộ, chưa đính kèm repo.
+Tỷ lệ SLM = số dòng phân loại cuối cùng từ SLM không qua cache / tổng số dòng phân loại. Mục tiêu ≥40% đạt trong phiên mới quan sát được, chưa chứng minh độ chính xác, khả năng hiểu toàn bộ ngữ cảnh hoặc tỷ lệ duy trì trên mọi phiên. Thời gian 40,40 giây là phép quan sát trên một phiên, không phải benchmark độ trễ có kiểm soát. Tuyến dự kiến không tự chứng minh Gateway đã chuyển kết nối mới; trạng thái thực thi trên Dashboard không thay thế kiểm tra SHA-256 vật lý cho phiên mới. [Bộ 20 ảnh minh chứng đã đính kèm repo](docs/evidence/hybrid-slm-20261228/README.md); log gốc chưa được đính kèm đầy đủ.
 
 Static/Adaptive chỉ đánh giá máy khách mô phỏng, chưa tách được tác động của AI khỏi nội dung chỉ dẫn. Multi-IP xử lý tuần tự, chưa kiểm thử chịu tải hoặc thực thi thích ứng đồng thời.
 
-[Xem ảnh minh chứng Multi-IP (Terminal và Dashboard)](experiments/MULTI_IP_EVIDENCE.md) · [Báo cáo thực nghiệm chi tiết](experiments/EXPERIMENT_REPORT.md)
+[Xem ảnh minh chứng lịch sử Multi-IP (Terminal và Dashboard)](experiments/MULTI_IP_EVIDENCE.md) · [Báo cáo thực nghiệm chi tiết](experiments/EXPERIMENT_REPORT.md)
 
-### Đánh giá AI có kiểm soát (nhánh riêng)
+### Đánh giá AI có kiểm soát (nhánh riêng, phiên bản thực nghiệm lịch sử)
 
 [Nhánh feature/ai-evaluation](https://github.com/OmertosaxDuy/DACN_Nhom_6_23DTHD4/tree/feature/ai-evaluation) giữ mã đánh giá, không nằm trong runtime main. ReAct V3 đạt 36/36 lượt trên bộ phát triển (12 kịch bản × 3), 36/36 lượt trên bộ challenge tổng hợp; đối chứng Rule-only đạt 12/12 trên challenge. Tool được mô phỏng; kết quả không chứng minh AI vượt Rule-only. Bộ phân loại pilot 24 lệnh tổng hợp do nhóm gán nhãn, thuộc phiên bản classifier trước tinh chỉnh cuối: exact match Rule/LLM/Hybrid lần lượt 41,67%/54,17%/62,50%; micro-F1 0,500/0,512/0,571. Chưa có tập nhãn độc lập đại diện thực tế.
 
@@ -172,6 +169,13 @@ Truy cập `http://127.0.0.1:8501`, nhập Tool API key ở trang giám sát và
 - [DEMO.md](DEMO.md), [Báo cáo Static vs Adaptive](experiments/EXPERIMENT_REPORT.md)
 
 Các tài liệu chi tiết được giữ lại để đối chiếu lịch sử; một số mô tả prototype cũ chưa phản ánh đủ Gateway ba tuyến và xử lý phiên đang mở. Khi có khác biệt, dùng mã nguồn tại commit tương ứng và phạm vi thực nghiệm nêu trên.
+
+### Khảo sát nhận diện Honeypot và độ trễ SSH (lịch sử)
+
+- Khảo sát thăm dò 2 thành viên đã biết đề tài, 4 lượt đánh giá: ở cả Static và Adaptive, 1/2 xác nhận nhận ra Honeypot, 1/2 chưa chắc chắn, 0/2 xác nhận không nhận ra. Chưa chứng minh Adaptive giảm nhận diện bẫy.
+- Độ trễ trung vị trên Cowrie trực tiếp (5 mẫu/chỉ tiêu/chế độ): banner SSH 4,06 ms (Static) và 5,30 ms (Agent hoạt động); phản hồi lệnh 17,53 ms và 15,12 ms. Không qua Gateway; chưa đủ cơ sở quy chênh lệch cho Agent.
+
+[Xem số đo, phương pháp và giới hạn trong báo cáo thực nghiệm](experiments/EXPERIMENT_REPORT.md#phụ-lục-thực-nghiệm-lịch-sử-độ-trễ-ssh-và-khảo-sát-nhận-diện-honeypot). Hai đợt đánh giá ngày 10/12/2026 là minh chứng lịch sử, không phải hồi quy Hybrid SLM cuối.
 
 ## 7. Giới hạn
 
