@@ -10,7 +10,7 @@ from dashboard.data import ROUTE_LABELS, event_timestamp, observed_ip_rows
 
 from dashboard.night_theme import apply_night_theme, render_heading, render_identity
 from dashboard.data import (API, segment, valid_ip, local_cycles, recent_gateway_connections,
-                            active_demo_route, current_demo_sessions, connection_rows,
+                            connection_rows,
                             gateway_open_sockets, gateway_route_cards,
                             service_status, display_time, history_rows, artifact_session_timeline)
 from gateway.demo_pins import read_pin_state
@@ -162,6 +162,25 @@ button[data-baseweb=tab]{font-size:14px!important}
 
 apply_night_theme()
 
+# A browser session owns its observation boundary; automatic refresh never resets it.
+if "dacn_live_started_at" not in st.session_state:
+    st.session_state["dacn_live_started_at"] = datetime.now(timezone.utc).timestamp()
+
+
+def restart_live_view():
+    st.session_state["dacn_live_started_at"] = datetime.now(timezone.utc).timestamp()
+    st.session_state["dacn_view_mode"] = "Theo dõi mới"
+
+
+def sessions_in_live_window(rows, cutoff):
+    if not isinstance(rows, list):
+        raise ValueError("Danh sách phiên API không hợp lệ")
+    return [row for row in rows if isinstance(row, dict)
+            and row.get("session_id")
+            and (started := event_timestamp(row.get("start_time"))) is not None
+            and started >= cutoff]
+
+
 with st.sidebar:
     render_identity("Tổng quan")
     st.divider()
@@ -181,11 +200,14 @@ with st.sidebar:
         st.session_state.pop("_overview_api_key", None)
         st.rerun()
     presentation_mode = st.toggle("Chế độ trình chiếu", value=True)
-    auto_refresh = st.toggle("Cập nhật dữ liệu tự động (5 giây)", value=True, help="Giữ nội dung cũ hiển thị trong khi phần dữ liệu được cập nhật.")
-    follow_latest = st.toggle(
-        "Theo phiên mới nhất", value=True, key="follow_latest"
-    )
-    st.caption("Tắt theo phiên mới nhất để chọn lại phiên cũ.")
+    auto_refresh = st.toggle("Cập nhật dữ liệu tự động (5 giây)", value=True)
+    view_mode = st.radio("Chế độ xem", ["Theo dõi mới", "Lịch sử phiên"],
+                         key="dacn_view_mode")
+    live_mode = view_mode == "Theo dõi mới"
+    follow_latest = live_mode
+    st.button("Bắt đầu lượt theo dõi mới", key="dacn_restart_live",
+              on_click=restart_live_view, width="stretch")
+    st.caption("Theo dõi mới chỉ hiện phiên bắt đầu từ mốc mở Dashboard hoặc bắt đầu lượt mới. Lịch sử vẫn được lưu.")
 
     st.button("Làm mới", width="stretch")
     st.divider()
@@ -232,6 +254,10 @@ RISK_LABELS = {"high": "Cao", "medium": "Trung bình", "low": "Thấp"}
 
 def render_analysis_progress(src_ip, sessions):
     progress = read_progress(src_ip)
+    if live_mode and progress is not None:
+        visible_ids = {row.get("session_id") for row in sessions}
+        if progress.get("session_id") not in visible_ids:
+            progress = None
     if progress is None:
         empty = "Chờ dữ liệu" if not sessions else "Chưa có trạng thái chạy được ghi nhận"
         st.caption(f"Tiến độ Agent · {empty}")
@@ -524,27 +550,71 @@ def render_dashboard():
     try:
         statistics = api.get("/statistics")  # Authenticated before local logs are read.
         health = api.get("/health")
-        ip_rows = observed_ip_rows(api.get("/agent-sessions").get("sessions"))
+        observed_sessions = api.get("/agent-sessions").get("sessions")
+        ip_rows = observed_ip_rows(observed_sessions)
+        scoped_rows = observed_ip_rows(sessions_in_live_window(
+            observed_sessions, st.session_state["dacn_live_started_at"]
+        )) if live_mode else ip_rows
 
     except ValueError as error:
         st.error(str(error) + ". Kiểm tra API key và địa chỉ API.")
         return
 
-    st.markdown("### Nguồn quan sát Multi-IP")
+    st.caption(f"API: {'OK' if health.get('status') == 'ok' else 'chưa rõ'} · "
+               f"Agent nền (local): {service_status('cyber-realtime-agent.service')} · "
+               f"Gateway (local): {service_status('cyber-gateway.service')} · "
+               f"Cập nhật: {datetime.now(timezone(timedelta(hours=7))).strftime('%H:%M:%S')}")
+    # TCP status is live across all connections; previous closed connection details
+    # are hidden in live mode, without altering Gateway's journal or pin store.
+    gateway_journal = recent_gateway_connections(include_closes=True)
+    sockets = gateway_open_sockets()
+    counts, live_ips, last_routes, pending_ips = gateway_route_cards(gateway_journal, sockets)
+    visible_gateway = gateway_journal
+    if live_mode:
+        cutoff = st.session_state["dacn_live_started_at"]
+        visible_gateway = [event for event in gateway_journal
+                           if (when := event_timestamp(event.get("timestamp"))) is not None
+                           and when >= cutoff]
+        _, _, last_routes, _ = gateway_route_cards(visible_gateway, None)
+
+    st.markdown("### Kết nối SSH qua Gateway · 2223")
+    st.caption("Trạng thái TCP hiện tại; độc lập với phạm vi phiên phân tích.")
+    cards = st.columns(3)
+    for column, route in zip(cards, counts):
+        with column:
+            count = counts[route] if sockets is not None else None
+            render_route_card(route, live_ips[route], last_routes.get(route), count)
+    for ip in sorted(pending_ips):
+        st.caption(f"{ip} · Có kết nối TCP tới Gateway đang chờ đối chiếu tuyến.")
+    with st.expander("Lịch sử Gateway · lượt theo dõi mới" if live_mode else "Lịch sử Gateway"):
+        if visible_gateway:
+            st.dataframe(connection_rows(visible_gateway, sockets)[:24], hide_index=True, width="stretch")
+        else:
+            st.caption("Chưa ghi nhận kết nối trong phạm vi đang xem.")
+
+    st.markdown("### Nguồn quan sát Multi-IP · tích lũy")
     c1, c2, c3 = st.columns(3)
     c1.metric("IP có phiên đã ghi nhận", len(ip_rows))
     c2.metric("Phiên đã ghi nhận", sum(row["sessions"] for row in ip_rows))
     c3.metric("Phiên chưa có thời điểm đóng", sum(row["open_sessions"] for row in ip_rows))
     st.caption("Tổng hợp từ phiên telemetry; không phải số kết nối TCP đang mở hay số IP đã được AI phân tích.")
-    if not ip_rows:
+    if live_mode:
+        st.caption("Số liệu Multi-IP ở trên là lịch sử tích lũy, không phải kết quả của lượt theo dõi mới.")
+        if not scoped_rows:
+            st.info("Đang chờ phiên SSH mới")
+            st.caption("Chờ telemetry mới từ Decoy/Cowrie. Phiên cũ vẫn được lưu trong Lịch sử phiên.")
+            for column, label in zip(st.columns(4), ("Rule", "SLM", "Cache", "Risk Score")):
+                column.metric(label, "—")
+            return
+    elif not scoped_rows:
         st.info("Chưa có phiên telemetry để điều tra.")
         return
     with st.expander("Danh sách IP quan sát", expanded=not presentation_mode):
         st.dataframe([{"IP nguồn": row["src_ip"], "Số phiên": row["sessions"],
                        "Chưa đóng": row["open_sessions"],
                        "Hoạt động gần nhất": display_time(row["latest_activity"])}
-                      for row in ip_rows], hide_index=True, width="stretch")
-    ips = [row["src_ip"] for row in ip_rows]
+                      for row in scoped_rows], hide_index=True, width="stretch")
+    ips = [row["src_ip"] for row in scoped_rows]
     auto_ip = st.toggle("Tự theo dõi IP hoạt động gần nhất", key="dacn_auto_ip", value=True)
     selected = st.session_state.get("dacn_selected_ip")
     if auto_ip or selected not in ips:
@@ -563,13 +633,16 @@ def render_dashboard():
         st.error(str(error))
         return
 
+    if live_mode:
+        try:
+            sessions = sessions_in_live_window(sessions, st.session_state["dacn_live_started_at"])
+        except ValueError as error:
+            st.error(str(error))
+            return
     render_analysis_progress(src_ip, sessions)
 
     # Local service/log data are meaningful only for this Tester project.
-    st.caption(f"API: {'OK' if health.get('status') == 'ok' else 'chưa rõ'} · "
-               f"Agent nền (local): {service_status('cyber-realtime-agent.service')} · "
-               f"Gateway (local): {service_status('cyber-gateway.service')} · "
-               f"Cập nhật: {datetime.now(timezone(timedelta(hours=7))).strftime('%H:%M:%S')}")
+
     # Recent recorded analysis sources, not a count of live connections.
     recent_cycles = local_cycles(limit=100)
     analyzed_ips = sorted({row["src_ip"] for row in recent_cycles
@@ -589,13 +662,7 @@ def render_dashboard():
                 (statistics.get("total_sessions", "—"), statistics.get("total_commands", "—"), statistics.get("failed_logins", "—"), len(sessions))):
             column.metric(label, value)
 
-    gateway_journal = recent_gateway_connections(include_closes=True)
-    gateway_events = [event for event in gateway_journal if event.get("status") != "disconnected"]
-    sockets = gateway_open_sockets()
-    counts, live_ips, last_routes, pending_ips = gateway_route_cards(gateway_journal, sockets)
     pin_state = demo_pin_state(src_ip)
-
-    st.markdown("### Kết nối SSH qua Gateway · 2223")
     if pin_state is None:
         next_route = "Chưa đọc được trạng thái chuyển hướng"
     elif pin_state.get("pinned_at") is not None:
@@ -604,41 +671,16 @@ def render_dashboard():
         next_route = "Chưa bật chuyển hướng sang Cowrie"
     st.caption(f"IP đang điều tra · {src_ip} · {next_route}")
 
-    cards = st.columns(3)
-    for column, route in zip(cards, counts):
-        with column:
-            count = counts[route] if sockets is not None else None
-            render_route_card(route, live_ips[route], last_routes.get(route), count)
-    for ip in sorted(pending_ips):
-        st.caption(f"{ip} · Có kết nối TCP tới Gateway đang chờ đối chiếu tuyến.")
-
-    with st.expander("Lịch sử Gateway"):
-        if gateway_journal:
-            st.dataframe(connection_rows(gateway_journal, sockets)[:24], hide_index=True, width="stretch")
-        else:
-            st.caption("Chưa ghi nhận kết nối trong lịch sử Gateway.")
-
-    active_kind, connection, since = active_demo_route(src_ip, gateway_events, pin_state)
-
-    st.markdown(f"### Điều tra phiên · {src_ip}")
+    st.markdown(f"### {'Theo dõi phiên mới' if live_mode else 'Lịch sử phiên'} · {src_ip}")
     all_sessions = sessions
-    if follow_latest:
-        sessions = current_demo_sessions(
-            sessions, active_kind, connection, since, (pin_state or {}).get("session_id")
-        )
-    if follow_latest and not sessions and all_sessions:
-        previous_id = st.session_state.get(f"selected_cowrie_session_{src_ip}")
-        previous_id = previous_id or (pin_state or {}).get("session_id")
-        sessions = [row for row in all_sessions if row.get("session_id") == previous_id]
-        if not sessions:
-            sessions = all_sessions[:1]
-        st.caption("Đang chờ phiên trên tuyến hiện tại. Giữ phiên đã ghi nhận để xem kết quả.")
 
     if not sessions:
-        st.info("Chưa có phiên Cowrie cho IP này.")
+        st.info("Đang chờ phiên SSH mới của IP này." if live_mode else "Chưa có phiên Cowrie cho IP này.")
         return
     sessions_by_id = {row["session_id"]: row for row in sessions if row.get("session_id")}
-    session_ids = list(sessions_by_id)[:200]
+    session_ids = sorted(sessions_by_id, key=lambda value: (
+        event_timestamp(sessions_by_id[value].get("start_time")) or 0, value
+    ), reverse=True)[:200]
     if not session_ids:
         st.warning("API chưa trả session_id hợp lệ.")
         return
